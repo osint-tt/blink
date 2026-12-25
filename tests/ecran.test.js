@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { analyser, situer, lignesNommees, photosEnvoyees, retrouver, lireStatut } = require('../pc/lib/ecran');
-const { conversation, boite, noeud } = require('./aide');
+const { analyser, situer, estAvec, photosEnvoyees, retrouver, lireStatut } = require('../pc/lib/ecran');
+const { conversation, noeud } = require('./aide');
 const lire = (m, o) => photosEnvoyees(analyser(conversation(m, o)));
 const T = (texte) => ({ texte });
 const P = (statut, photo = 'envoyee') => ({ photo, statut });
@@ -45,17 +45,16 @@ test('photo sortie de l’écran : pas de confusion avec une autre', () => {
   assert.equal(retrouver(cible, lire([T('m'), T('n'), T('o'), T('p'), P('Opened')], { balaye: true })), null);
 });
 
-test('reconnaît la messagerie, la conversation et la page de connexion', () => {
-  assert.equal(situer(analyser(boite(['Alex']))), 'boite');
+test('reconnaît la conversation et la page de connexion', () => {
   assert.equal(situer(analyser(conversation([T('a')]))), 'conversation');
   assert.equal(situer(analyser(noeud('', 'Log in', [0, 0, 9, 9]))), 'connexion');
   assert.equal(situer(analyser(noeud('', 'Autre', [0, 0, 9, 9]))), 'autre');
 });
 
-test('nom de conversation exact, avec accents et caractères codés', () => {
-  const e = analyser(boite(['Zoé &amp; Max', 'Alexandre', 'alex']));
-  assert.equal(lignesNommees(e, 'Zoé & Max').length, 1);
-  assert.equal(lignesNommees(e, 'Alex').length, 1);
+test('vérifie le pseudo exact de la conversation ouverte', () => {
+  const e = analyser(conversation([T('sam.test')], { pseudo: 'alex.test' }));
+  assert.equal(estAvec(e, 'alex.test'), true);
+  for (const p of ['alex', 'alex.tes', 'alexxtest', 'lex.test', 'sam.test']) assert.equal(estAvec(e, p), false, p);
 });
 
 test('un message qui ressemble à un statut ou à une photo ne trompe pas la lecture', () => {

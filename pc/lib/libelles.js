@@ -1,11 +1,9 @@
 // Tout ce qui dépend de l'app Instagram est ici. Si Instagram change, c'est le seul fichier à corriger.
 module.exports = {
   paquet: 'com.instagram.android',
-  lienMessagerie: 'instagram://direct-inbox',
+  lienConversation: (pseudo) => `https://ig.me/m/${pseudo}`,
   // Instagram a deux présentations de la conversation : d'où deux identifiants par repère.
   ids: {
-    boite: ['direct_inbox_action_bar'],
-    titreConversation: ['thread_title', 'header_title'],
     listeMessages: ['message_list', 'direct_thread_lazy_column_host'],
     statut: 'message_status',
   },

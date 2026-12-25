@@ -18,7 +18,7 @@ if (-not (Test-Path "$secrets\blink.keystore")) {
     Test-Etape 'cle de signature'
 }
 & "$outils\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$b\res.zip"; Test-Etape 'ressources'
-& "$outils\aapt2.exe" link -o "$b\base.apk" -I $jar --manifest "$PSScriptRoot\AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 1.1 "$b\res.zip"; Test-Etape 'assemblage'
+& "$outils\aapt2.exe" link -o "$b\base.apk" -I $jar --manifest "$PSScriptRoot\AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 3 --version-name 1.2 "$b\res.zip"; Test-Etape 'assemblage'
 & javac -nowarn -encoding UTF-8 --release 11 -classpath $jar -d "$b\classes" "$PSScriptRoot\src\io\github\osinttt\blink\MainActivity.java"; Test-Etape 'compilation'
 $classes = Get-ChildItem "$b\classes" -Recurse -Filter *.class | ForEach-Object FullName
 & "$outils\d8.bat" --release --min-api 26 --lib $jar --output $b $classes; Test-Etape 'dex'

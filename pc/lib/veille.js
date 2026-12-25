@@ -4,13 +4,13 @@ const { photosEnvoyees, retrouver, lireStatut, situer } = require('./ecran');
 class Veille {
   constructor({ telephone, publier, config, pause = (ms) => new Promise((r) => setTimeout(r, ms)), maintenant = Date.now, journal = () => {} }) {
     Object.assign(this, { telephone, publier, config, pause, maintenant, journal });
-    this.active = null; // { code, etape }
+    this.active = null; // { pseudo, etape }
     this.tache = Promise.resolve();
   }
 
   etat() {
     if (!this.active) return 'Aucune surveillance';
-    return this.active.etape === 'surveillance' ? `${this.active.code} : surveillance en cours` : `${this.active.code} : préparation`;
+    return this.active.etape === 'surveillance' ? 'Surveillance en cours' : 'Préparation';
   }
 
   async recevoir(commande) {
@@ -22,7 +22,7 @@ class Veille {
       await this.tache;
     }
     if (commande.type === 'off') return this.publier('Surveillance désactivée', 2);
-    const session = { code: commande.code, etape: 'preparation' };
+    const session = { pseudo: commande.pseudo, etape: 'preparation' };
     this.active = session;
     await this.publier(this.etat(), 1);
     if (this.active !== session) return undefined;
@@ -48,41 +48,42 @@ class Veille {
 
   async derouler(session, encore) {
     const { telephone, config } = this;
-    const { code } = session;
     const illisible = ['Statut illisible, Instagram a peut-être changé', 4];
 
     if (!(await telephone.allumer(encore))) return encore() ? ['Le téléphone virtuel ne démarre pas', 4] : null;
-    const ouverture = await telephone.ouvrirConversation(config.conversations[code], encore);
+    const ouverture = await telephone.ouvrirConversation(session.pseudo, encore);
     if (!encore()) return null;
-    if (ouverture === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
-    if (ouverture !== 'ok') return [`${code} : conversation introuvable`, 4];
+    if (ouverture.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
+    if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
-    let cible = await this.viser();
-    if (!cible) return [`${code} : aucune photo trouvée`, 3];
+    const cible = await this.viser(ouverture.ecran);
+    if (!cible) return ['Aucune photo trouvée', 3];
+    let dejaVue = cible;
 
     const limite = this.maintenant() + config.delaiMaxHeures * 3600000;
     let echecs = 0;
     while (encore()) {
-      const { statut, connexion } = await this.releve(cible);
+      const { statut, connexion } = await this.releve(cible, dejaVue);
+      dejaVue = null;
       if (!encore()) return null;
       if (connexion) return ['Connexion Instagram nécessaire sur le PC', 4];
       if (statut === 'ouverte') {
-        return session.etape === 'surveillance' ? [`${code} : photo ouverte`, 5] : [`${code} : photo déjà ouverte`, 3];
+        return session.etape === 'surveillance' ? ['Photo ouverte', 5] : ['Photo déjà ouverte', 3];
       }
       if (statut === 'attente') {
         echecs = 0;
         if (session.etape !== 'surveillance') {
           session.etape = 'surveillance';
-          await this.publier(`${code} : surveillance activée`, 2);
+          await this.publier('Surveillance activée', 2);
         }
       } else if (++echecs >= 6) {
         return illisible;
       } else if (echecs === 3) {
         // L'app s'est peut-être fermée : on rouvre une fois la conversation, la photo visée reste la même.
-        const r = await telephone.ouvrirConversation(config.conversations[code], encore);
-        if (r === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
+        const r = await telephone.ouvrirConversation(session.pseudo, encore);
+        if (r.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
       }
-      if (this.maintenant() >= limite) return [`${code} : délai dépassé, arrêt`, 3];
+      if (this.maintenant() >= limite) return ['Délai dépassé, arrêt', 3];
       await this.attendre(config.intervalleSecondes * 1000, encore);
     }
     return null;
@@ -93,9 +94,9 @@ class Veille {
   }
 
   // La dernière photo envoyée au moment de l'activation.
-  async viser() {
+  async viser(premierEcran) {
     for (let i = 0; i < 6; i++) {
-      const ecran = await this.telephone.lire();
+      const ecran = (i === 0 && premierEcran) || await this.telephone.lire();
       const photos = ecran ? photosEnvoyees(ecran) : [];
       if (photos.length) return photos.at(-1);
       if (ecran) await this.telephone.remonter();
@@ -104,7 +105,13 @@ class Veille {
     return null;
   }
 
-  async releve(cible) {
+  // `dejaVue` évite une lecture quand la photo vient d'être repérée.
+  async releve(cible, dejaVue = null) {
+    if (dejaVue) {
+      const balaye = await this.telephone.lireStatuts(dejaVue.y);
+      const photo = balaye && retrouver(cible, photosEnvoyees(balaye));
+      if (photo && lireStatut(photo.statut) !== 'illisible') return { statut: lireStatut(photo.statut) };
+    }
     for (let i = 0; i < 5; i++) {
       const ecran = await this.telephone.lire();
       if (!ecran) return { statut: 'illisible' };

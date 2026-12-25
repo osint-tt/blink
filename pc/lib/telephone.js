@@ -2,7 +2,8 @@
 const { execFile, spawn } = require('node:child_process');
 const path = require('node:path');
 const L = require('./libelles');
-const { analyser, situer, lignesNommees, titreOuvert, normaliser } = require('./ecran');
+const { analyser, situer, estAvec } = require('./ecran');
+const { PSEUDO } = require('./annuaire');
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,8 +76,6 @@ class Telephone {
     return null;
   }
 
-  toucher(n) { return this.shell(`input tap ${(n.zone[0] + n.zone[2]) >> 1} ${(n.zone[1] + n.zone[3]) >> 1}`); }
-
   // Remonte dans la conversation. Geste vertical, au bord gauche, loin des bulles envoyées.
   remonter() { return this.shell('input swipe 60 450 60 850 400'); }
 
@@ -90,25 +89,18 @@ class Telephone {
     }
   }
 
-  // Renvoie 'ok', 'connexion' ou 'introuvable'. N'ouvre rien s'il y a deux conversations du même nom.
-  async ouvrirConversation(titre, continuer) {
-    await this.shell(`am force-stop ${L.paquet}; am start -W -a android.intent.action.VIEW -d '${L.lienMessagerie}' -p ${L.paquet}`, 40000).catch(() => {});
-    let defilements = 0;
-    for (let i = 0; i < 14 && continuer(); i++) {
+  // Renvoie { resultat, ecran } : 'ok', 'connexion' ou 'introuvable'.
+  async ouvrirConversation(pseudo, continuer) {
+    if (!PSEUDO.test(pseudo)) return { resultat: 'introuvable' };
+    await this.shell(`am force-stop ${L.paquet}; am start -W -a android.intent.action.VIEW -d '${L.lienConversation(pseudo)}' -p ${L.paquet}`, 40000).catch(() => {});
+    for (let i = 0; i < 8 && continuer(); i++) {
       const ecran = await this.lire();
       const lieu = ecran ? situer(ecran) : 'autre';
-      if (lieu === 'connexion') return 'connexion';
-      if (lieu === 'conversation') return normaliser(titreOuvert(ecran)) === normaliser(titre) ? 'ok' : 'introuvable';
-      if (lieu === 'boite') {
-        const lignes = lignesNommees(ecran, titre);
-        if (lignes.length > 1) return 'introuvable';
-        if (lignes.length === 1) await this.toucher(lignes[0]);
-        else if (defilements++ < 4) await this.shell('input swipe 60 1050 60 450 300');
-        else return 'introuvable';
-      }
-      await pause(1500);
+      if (lieu === 'connexion') return { resultat: 'connexion' };
+      if (lieu === 'conversation' && estAvec(ecran, pseudo)) return { resultat: 'ok', ecran };
+      await pause(1000);
     }
-    return 'introuvable';
+    return { resultat: 'introuvable' };
   }
 }
 

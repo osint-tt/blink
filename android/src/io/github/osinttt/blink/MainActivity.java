@@ -92,12 +92,12 @@ public class MainActivity extends Activity {
         web.loadUrl(code == null ? PAGE : PAGE + "?n=" + System.currentTimeMillis() + "#code=" + code);
     }
 
-    /** ntfy refuse les envois venant d'une page web : c'est l'app qui envoie. Commandes limitées à une liste fixe. */
+    /** ntfy refuse les envois venant d'une page web : c'est l'app qui envoie. Format des commandes limité ici, liste fixe côté PC. */
     private final class Natif {
         @JavascriptInterface
         public void envoyer(String canal, String commande, int numero) {
             boolean permis = canal != null && commande != null && canal.matches("[A-Za-z0-9_-]{32,64}")
-                    && commande.matches("on:c[0-9]{1,2}|off|etat");
+                    && commande.matches("[a-z]{2,10}(:[0-9a-f]{1,32})?");
             new Thread(() -> {
                 boolean ok = permis && poster(canal, commande);
                 runOnUiThread(() -> web.evaluateJavascript("blinkReponse(" + numero + "," + ok + ")", null));

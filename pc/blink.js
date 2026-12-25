@@ -4,6 +4,7 @@ const path = require('node:path');
 const { lireCommande, DejaVus } = require('./lib/commandes');
 const { publier, ecouter } = require('./lib/ntfy');
 const { Telephone } = require('./lib/telephone');
+const { identifiant, chiffrer } = require('./lib/annuaire');
 const { Veille } = require('./lib/veille');
 
 const FICHIER_CONFIG = path.join(__dirname, 'config.local.json');
@@ -22,13 +23,16 @@ const journal = (t) => {
 function lireConfig() {
   const modele = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.exemple.json'), 'utf8'));
   const c = { ...modele, ...JSON.parse(fs.readFileSync(FICHIER_CONFIG, 'utf8')) };
-  if (!/^[\w-]{32,64}$/.test(c.canalCommandes) || !/^[\w-]{32,64}$/.test(c.canalAlertes)) throw new Error('Canaux invalides : lance configurer.js');
-  if (Object.keys(c.conversations).some((k) => !/^c\d{1,2}$/.test(k))) throw new Error('Codes de conversation attendus : c1, c2...');
+  if (![c.canalCommandes, c.canalAlertes, c.canalDonnees].every((x) => /^[\w-]{32,64}$/.test(x)) || !/^[\w-]{43}$/.test(c.cle)) {
+    throw new Error('Configuration incomplète : lance configurer.js');
+  }
   return c;
 }
 
 function demarrer() {
   const config = lireConfig();
+  const pseudos = JSON.parse(fs.readFileSync(path.join(__dirname, 'contacts.local.json'), 'utf8'));
+  const annuaire = new Map(pseudos.map((p) => [identifiant(config.cle, p), p]));
   const vus = new DejaVus((() => { try { return JSON.parse(fs.readFileSync(FICHIER_ETAT, 'utf8')).vus; } catch { return []; } })());
   const envoyer = (message, priorite) => publier(config.canalAlertes, message, priorite);
   const veille = new Veille({ telephone: new Telephone(config, journal), publier: envoyer, config, journal });
@@ -37,10 +41,13 @@ function demarrer() {
   ecouter(config.canalCommandes, (m) => {
     if (!vus.nouveau(m.id)) return;
     fs.writeFileSync(FICHIER_ETAT, JSON.stringify({ vus: vus.ids }));
-    const commande = lireCommande(m, Object.keys(config.conversations));
+    const commande = lireCommande(m, annuaire);
     if (!commande) return journal('message ignoré');
     journal(`commande ${commande.type}`);
-    file = file.then(() => veille.recevoir(commande)).catch((e) => journal(`erreur ${e.name}`));
+    const traiter = commande.type === 'liste'
+      ? async () => { for (const morceau of chiffrer(config.cle, pseudos)) await publier(config.canalDonnees, morceau, 1); }
+      : () => veille.recevoir(commande);
+    file = file.then(traiter).catch((e) => journal(`erreur ${e.name}`));
   }, { journal });
 }
 

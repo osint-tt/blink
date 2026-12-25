@@ -3,17 +3,24 @@
 html{background:#fff;color:#000;font:18px/1.45 system-ui,sans-serif}
 body{margin:0;padding:24px max(20px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 main{max-width:480px;margin:0 auto}
-h1{margin:0 0 24px;font-size:22px}
-#etat{margin:0;font-size:30px;line-height:1.2;font-weight:700;min-height:2.4em;overflow-wrap:anywhere}
-#heure{margin:4px 0 24px;color:#555;min-height:1.45em}
-button,.bouton{display:block;width:100%;min-height:72px;margin:0 0 12px;padding:16px;border:2px solid #000;border-radius:0;background:#fff;color:#000;font:inherit;font-size:22px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
-#conversations button,button[type=submit],.bouton{background:#000;color:#fff}
-button:disabled{opacity:.4}
+h1{margin:0 0 20px;font-size:22px}
+h2{margin:24px 0 4px;font-size:18px}
+#etat{margin:0;font-size:30px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+#detail{margin:4px 0 16px;color:#555;min-height:1.45em;overflow-wrap:anywhere}
+button,.bouton{display:block;width:100%;min-height:64px;margin:0 0 12px;padding:14px;border:2px solid #000;border-radius:0;background:#fff;color:#000;font:inherit;font-size:20px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+.plein{background:#000;color:#fff}
 button:active,.bouton:active{opacity:.7}
 :focus-visible{outline:3px solid #000;outline-offset:3px}
-nav{margin-top:24px}
+label{display:block;margin:20px 0 8px}
+input,textarea{width:100%;padding:14px;border:2px solid #000;border-radius:0;background:#fff;color:#000;font:inherit;appearance:none}
+textarea{font:16px/1.4 monospace}
+ul{margin:0;padding:0;list-style:none}
+li{display:flex;align-items:stretch;border-bottom:1px solid #ccc}
+li button{min-height:56px;margin:0;border:0;padding:8px 0}
+li .nom{flex:1;min-width:0;font-weight:400;text-align:left}
+li .etoile{flex:0 0 56px;width:56px;font-size:28px;line-height:1}
+#vide{color:#555;margin:12px 0}
+nav{margin-top:28px}
 .discret{display:block;width:auto;min-height:48px;margin:0;padding:12px 0;border:0;background:none;color:#000;font-size:17px;font-weight:400;text-align:left;text-decoration:underline}
-label{display:block;margin-bottom:8px}
-textarea{width:100%;padding:12px;border:2px solid #000;border-radius:0;background:#fff;color:#000;font:16px/1.4 monospace}
 a{color:#000}
 #erreur{min-height:1.45em;font-weight:700}

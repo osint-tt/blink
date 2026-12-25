@@ -1,79 +1,165 @@
 'use strict';
 const NTFY = 'https://ntfy.sh';
-const CLE = 'blink-config';
 const SANS_REPONSE_MS = 120000;
+const MAX_RESULTATS = 8;
 const $ = (id) => document.getElementById(id);
 const natif = window.BlinkNatif;
 
+// Tout reste sur ce téléphone : code, contacts, favoris et dernière personne choisie.
+const memoire = {
+  lire(cle, defaut) { try { return JSON.parse(localStorage.getItem(`blink-${cle}`)) ?? defaut; } catch { return defaut; } },
+  ecrire(cle, v) { localStorage.setItem(`blink-${cle}`, JSON.stringify(v)); },
+};
 
-// Le code contient les deux canaux et les codes courts. Il reste sur ce téléphone.
-function decoder(code) {
+function decoderCode(code) {
   try {
-    const c = JSON.parse(atob(code.trim().replace(/-/g, '+').replace(/_/g, '/')));
-    const canal = /^[\w-]{32,64}$/;
-    if (!canal.test(c.c) || !canal.test(c.a) || c.c === c.a) return null;
-    if (!Array.isArray(c.l) || !c.l.length || !c.l.every((x) => /^c\d{1,2}$/.test(x))) return null;
-    return { c: c.c, a: c.a, l: c.l };
+    const { c, a, d, k } = JSON.parse(atob(code.trim().replace(/-/g, '+').replace(/_/g, '/')));
+    const canaux = [c, a, d];
+    if (!canaux.every((x) => /^[\w-]{32,64}$/.test(x)) || new Set(canaux).size !== 3 || !/^[\w-]{43}$/.test(k)) return null;
+    return { c, a, d, k };
   } catch { return null; }
 }
 
-let config = null;
+let config = memoire.lire('config', null);
+if (config && !config.k) config = null; // code d'une ancienne version
+let contacts = memoire.lire('contacts', []);
+let favoris = memoire.lire('favoris', []);
+let choisi = null;
 let flux = null;
 let attente = null;
 
+/* État */
 function afficher(texte, quand = new Date()) {
   $('etat').textContent = texte;
-  $('heure').textContent = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const cible = memoire.lire('cible', '');
+  const heure = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const concerne = cible && !/^(Aucune surveillance|Contact du PC|Surveillance désactivée)/.test(texte);
+  $('detail').textContent = [concerne ? cible : '', heure].filter(Boolean).join(' · ');
 }
 
-function recevoir(evt) {
-  let m;
-  try { m = JSON.parse(evt.data); } catch { return; }
-  if (m.event !== 'message' || typeof m.message !== 'string') return;
-  clearTimeout(attente);
-  afficher(m.message, new Date(m.time * 1000));
-}
-
-function ecouter() {
-  flux?.close();
-  flux = new EventSource(`${NTFY}/${config.a}/sse`);
-  flux.onmessage = recevoir;
-}
-
-// ntfy refuse les envois venant d'une page web : c'est l'app Android qui envoie la commande.
+/* Envoi : ntfy refuse les envois venant d'une page web, c'est donc l'app Android qui envoie. */
 const envois = new Map();
-window.blinkReponse = (numero, ok) => { envois.get(numero)?.(ok); envois.delete(numero); };
 let numeroEnvoi = 0;
+window.blinkReponse = (numero, ok) => { envois.get(numero)?.(ok); envois.delete(numero); };
 const poster = (commande) => new Promise((fini) => {
   envois.set(++numeroEnvoi, fini);
   natif.envoyer(config.c, commande, numeroEnvoi);
 });
 
+let demande = 0;
 async function envoyer(commande, texte) {
+  const moi = ++demande;
   clearTimeout(attente);
   afficher(texte, null);
-  if (!(await poster(commande))) {
-    afficher('Commande non envoyée. Vérifie ta connexion.');
-    return;
-  }
+  const ok = await poster(commande);
+  if (moi !== demande) return;
+  if (!ok) { demande++; afficher('Commande non envoyée. Vérifie ta connexion.'); return; }
   // On ne se fie qu'à la réponse du PC, jamais au simple envoi.
-  clearTimeout(attente);
-  if ($('etat').textContent === texte) attente = setTimeout(() => afficher('Le PC ne répond pas'), SANS_REPONSE_MS);
+  attente = setTimeout(() => afficher('Le PC ne répond pas'), SANS_REPONSE_MS);
 }
 
+/* Réception */
+let lots = new Map();
+async function recevoirMorceau(texte) {
+  let m;
+  try { m = JSON.parse(texte); } catch { return; }
+  if (!m || typeof m.d !== 'string' || !(m.n >= 1 && m.n <= 50)) return;
+  const lot = lots.get(m.lot) || new Map();
+  lots.set(m.lot, lot.set(m.i, m));
+  if (lot.size < m.n) return;
+  lots = new Map();
+  try {
+    contacts = await dechiffrer(config.k, [...lot.values()]);
+    memoire.ecrire('contacts', contacts);
+    dessiner();
+  } catch { $('vide').textContent = 'Liste illisible. Rescanne le code du PC.'; }
+}
+
+function ecouter() {
+  flux?.close();
+  flux = new EventSource(`${NTFY}/${config.a},${config.d}/sse`);
+  flux.onmessage = (evt) => {
+    let m;
+    try { m = JSON.parse(evt.data); } catch { return; }
+    if (m.event !== 'message' || typeof m.message !== 'string') return;
+    if (m.topic === config.d) { recevoirMorceau(m.message); return; }
+    demande++;
+    clearTimeout(attente);
+    afficher(m.message, new Date(m.time * 1000));
+  };
+}
+
+async function demanderListe() {
+  $('vide').textContent = 'Demande de la liste au PC…';
+  if (!(await poster('liste'))) $('vide').textContent = 'Demande non envoyée. Vérifie ta connexion.';
+}
+
+/* Recherche et favoris */
+const simplifier = (t) => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function chercher(texte) {
+  const brut = texte.trim().toLowerCase().replace(/^@/, '');
+  const q = simplifier(brut);
+  if (!q) return [];
+  const rang = (p) => (p === brut ? 0 : simplifier(p).startsWith(q) ? 1 : 2);
+  return contacts.filter((p) => simplifier(p).includes(q)).sort((a, b) => rang(a) - rang(b) || a.length - b.length);
+}
+
+function choisir(pseudo) {
+  choisi = pseudo;
+  $('choix').hidden = !pseudo;
+  if (!pseudo) return;
+  $('lancer').textContent = `Surveiller ${pseudo}`;
+  $('recherche').blur();
+  scrollTo(0, 0);
+}
+
+function basculerFavori(pseudo) {
+  favoris = favoris.includes(pseudo) ? favoris.filter((p) => p !== pseudo) : [...favoris, pseudo];
+  memoire.ecrire('favoris', favoris);
+  dessiner();
+}
+
+function ligne(pseudo) {
+  const li = document.createElement('li');
+  const nom = document.createElement('button');
+  nom.type = 'button';
+  nom.className = 'nom';
+  nom.textContent = pseudo;
+  nom.addEventListener('click', () => choisir(pseudo));
+  const etoile = document.createElement('button');
+  const favori = favoris.includes(pseudo);
+  etoile.type = 'button';
+  etoile.className = 'etoile';
+  etoile.textContent = favori ? '★' : '☆';
+  etoile.setAttribute('aria-label', favori ? `Retirer ${pseudo} des favoris` : `Ajouter ${pseudo} aux favoris`);
+  etoile.addEventListener('click', () => basculerFavori(pseudo));
+  li.append(nom, etoile);
+  return li;
+}
+
+function dessiner() {
+  const texte = $('recherche').value;
+  const recherche = Boolean(texte.trim());
+  const trouves = recherche ? chercher(texte) : favoris;
+  $('titreListe').textContent = recherche ? 'Résultats' : 'Favoris';
+  $('liste').replaceChildren(...(recherche ? trouves.slice(0, MAX_RESULTATS) : trouves).map(ligne));
+  $('vide').textContent = !contacts.length ? 'Liste de contacts pas encore reçue du PC.'
+    : recherche && !trouves.length ? 'Aucun contact ne correspond.'
+    : recherche && trouves.length > MAX_RESULTATS ? `${trouves.length - MAX_RESULTATS} autres résultats : précise ta recherche.`
+    : !recherche && !favoris.length ? 'Cherche quelqu’un, puis touche ☆ pour le garder ici.' : '';
+}
+
+/* Écrans */
 function ouvrirControle() {
   $('installation').hidden = true;
   $('controle').hidden = false;
-  $('conversations').replaceChildren(...config.l.map((code) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = `Surveiller ${code}`;
-    b.addEventListener('click', () => envoyer(`on:${code}`, `${code} : demande envoyée…`));
-    return b;
-  }));
   $('alertes').href = `ntfy://ntfy.sh/${config.a}`;
+  dessiner();
   ecouter();
   envoyer('etat', 'Contact du PC…');
+  // Laisse au flux le temps de s'ouvrir, pour ne manquer aucun morceau.
+  if (!contacts.length) setTimeout(demanderListe, 2000);
 }
 
 function ouvrirInstallation(code = '') {
@@ -92,14 +178,28 @@ function ouvrirInstallation(code = '') {
 
 $('formulaire').addEventListener('submit', (e) => {
   e.preventDefault();
-  const c = decoder($('code').value);
+  const c = decoderCode($('code').value);
   if (!c) { $('erreur').textContent = 'Code incorrect. Recopie-le en entier depuis le PC.'; return; }
-  localStorage.setItem(CLE, JSON.stringify(c));
   config = c;
+  contacts = [];
+  memoire.ecrire('config', c);
+  memoire.ecrire('contacts', contacts);
   ouvrirControle();
 });
+$('recherche').addEventListener('input', dessiner);
+$('lancer').addEventListener('click', async () => {
+  const pseudo = choisi;
+  if (!pseudo) return;
+  choisir(null);
+  $('recherche').value = '';
+  dessiner();
+  memoire.ecrire('cible', pseudo);
+  envoyer(`on:${await calculerIdentifiant(config.k, pseudo)}`, 'Demande envoyée…');
+});
+$('annuler').addEventListener('click', () => choisir(null));
 $('off').addEventListener('click', () => envoyer('off', 'Désactivation demandée…'));
 $('actualiser').addEventListener('click', () => { ecouter(); envoyer('etat', 'Contact du PC…'); });
+$('majListe').addEventListener('click', demanderListe);
 $('reglages').addEventListener('click', () => ouvrirInstallation());
 document.addEventListener('visibilitychange', () => {
   if (!config || $('controle').hidden) return;
@@ -109,7 +209,6 @@ document.addEventListener('visibilitychange', () => {
 
 const recu = new URLSearchParams(location.hash.slice(1)).get('code');
 if (location.hash) history.replaceState(null, '', location.pathname);
-try { config = JSON.parse(localStorage.getItem(CLE)); } catch { config = null; }
 if (recu) ouvrirInstallation(recu);
 else if (config && natif) ouvrirControle();
 else ouvrirInstallation();

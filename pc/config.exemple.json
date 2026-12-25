@@ -1,7 +1,8 @@
 {
   "canalCommandes": "remplacé par configurer.js (32 caractères minimum)",
   "canalAlertes": "remplacé par configurer.js (32 caractères minimum)",
-  "conversations": { "c1": "Nom affiché dans la liste des messages" },
+  "canalDonnees": "remplacé par configurer.js (32 caractères minimum)",
+  "cle": "remplacée par configurer.js",
   "delaiMaxHeures": 12,
   "intervalleSecondes": 10,
   "fenetreVisible": false,

@@ -5,7 +5,7 @@ const noeud = (id, texte, zone, enfants = '', desc = '') =>
 // messages : { texte } | { photo: 'envoyee'|'recue', statut }. `balaye` décale les bulles comme dans l'app.
 // VARIANTE=compose produit la seconde présentation d'Instagram, sans identifiants sur les messages.
 const COMPOSE = process.env.VARIANTE === 'compose';
-function conversation(messages, { titre = 'Alex', balaye = false } = {}) {
+function conversation(messages, { titre = 'Alex', pseudo = 'alex.test', balaye = false } = {}) {
   let y = 1100 - messages.length * 100;
   const dx = balaye ? 280 : 0;
   const items = messages.map((m) => {
@@ -23,9 +23,7 @@ function conversation(messages, { titre = 'Alex', balaye = false } = {}) {
     return noeud('', '', [0, haut, 720, haut + 78], noeud('', m.texte, [g, haut, d, haut + 78]) + statut);
   }).join('');
   const ids = COMPOSE ? ['header_title', 'direct_thread_lazy_column_host'] : ['thread_title', 'message_list'];
-  return `<hierarchy>${noeud(ids[0], titre, [220, 70, 329, 106])}${noeud(ids[1], '', [0, 160, 720, 1166], items)}</hierarchy>`;
+  return `<hierarchy>${noeud('header_avatar', '', [124, 68, 196, 140], '', `${pseudo} profile photo`)}${noeud(ids[0], titre, [220, 70, 329, 106])}${noeud(ids[1], '', [0, 160, 720, 1166], items)}</hierarchy>`;
 }
-const boite = (noms) => `<hierarchy>${noeud('direct_inbox_action_bar', '', [0, 200, 720, 1200],
-  noms.map((n, i) => noeud('', n, [180, 300 + i * 100, 300, 334 + i * 100])).join(''))}</hierarchy>`;
 
-module.exports = { conversation, boite, noeud };
+module.exports = { conversation, noeud };

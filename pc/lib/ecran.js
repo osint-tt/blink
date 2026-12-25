@@ -35,14 +35,16 @@ const hacher = (t) => createHash('sha256').update(t).digest('base64').slice(0, 1
 function situer(racine) {
   const noeuds = aplatir(racine);
   if (noeuds.some((n) => L.ids.listeMessages.includes(n.id))) return 'conversation';
-  if (noeuds.some((n) => L.ids.boite.includes(n.id))) return 'boite';
   if (noeuds.some((n) => L.connexion.test(n.texte) || L.connexion.test(n.desc))) return 'connexion';
   return 'autre';
 }
 
-const normaliser = (t) => t.normalize('NFC').trim().toLowerCase();
-const lignesNommees = (racine, titre) => aplatir(racine).filter((n) => normaliser(n.texte) === normaliser(titre));
-const titreOuvert = (racine) => parIds(racine, L.ids.titreConversation)?.texte || '';
+// Le pseudo est présent dans l'en-tête (photo de profil) : on vérifie que c'est la bonne conversation.
+function estAvec(racine, pseudo) {
+  const liste = parIds(racine, L.ids.listeMessages);
+  const mot = new RegExp(`(^|[^a-z0-9._])${pseudo.replace(/\./g, '\\.')}($|[^a-z0-9._])`, 'i');
+  return Boolean(liste) && aplatir(racine).some((n) => n.zone[3] <= liste.zone[1] + 5 && mot.test(n.desc));
+}
 
 const contient = (zone, n) => {
   const x = (n.zone[0] + n.zone[2]) / 2;
@@ -101,4 +103,4 @@ function lireStatut(texte) {
   return 'illisible';
 }
 
-module.exports = { analyser, aplatir, situer, lignesNommees, titreOuvert, photosEnvoyees, retrouver, lireStatut, normaliser };
+module.exports = { analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };

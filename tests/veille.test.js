@@ -10,7 +10,7 @@ const fil = (statut, suite = []) => [T('z'), T('a'), T('b'), P(statut), ...suite
 // Chaque élément de `scenes` est une liste de messages, 'connexion' ou null ; la dernière scène se répète.
 function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {} } = {}) {
   let i = 0; let t = 0;
-  const messages = []; const rangements = [];
+  const ouvertes = []; const messages = []; const rangements = [];
   const scene = () => scenes[Math.min(i, scenes.length - 1)];
   const rendre = (balaye) => {
     const s = scene();
@@ -18,53 +18,54 @@ function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {}
     return analyser(s === 'connexion' ? noeud('', 'Log in', [0, 0, 9, 9]) : conversation(s, { balaye }));
   };
   const veille = new Veille({
-    config: { conversations: { c1: 'Alex', c2: 'Sam' }, delaiMaxHeures: 12, intervalleSecondes: 10 },
+    config: { delaiMaxHeures: 12, intervalleSecondes: 10 },
     publier: async (m, p) => { messages.push(m); return p; },
     maintenant: () => t,
     pause: async (ms) => { t += ms; await new Promise(setImmediate); },
     telephone: {
       allumer: async () => demarre,
-      ouvrirConversation: async () => ouverture,
+      ouvrirConversation: async (p) => { ouvertes.push(p); return { resultat: ouverture, ecran: ouverture === 'ok' ? rendre(false) : undefined }; },
       lire: async () => rendre(false),
       lireStatuts: async () => { const r = rendre(true); i++; await apresTour(i, veille); return r; },
       remonter: async () => {},
       ranger: async (o) => { rangements.push(o); },
     },
   });
-  return { veille, messages, rangements, lancer: async (c = { type: 'on', code: 'c1' }) => { await veille.recevoir(c); await veille.tache; } };
+  return { veille, ouvertes, messages, rangements, lancer: async (c = { type: 'on', pseudo: 'alex.test' }) => { await veille.recevoir(c); await veille.tache; } };
 }
 
 test('photo ouverte pendant la surveillance : une seule alerte, puis arrêt', async () => {
   const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('Opened')]);
   await b.lancer();
-  assert.deepEqual(b.messages, ['c1 : préparation', 'c1 : surveillance activée', 'c1 : photo ouverte']);
+  assert.deepEqual(b.messages, ['Préparation', 'Surveillance activée', 'Photo ouverte']);
   assert.equal(b.veille.etat(), 'Aucune surveillance');
   assert.equal(b.rangements.length, 1);
+  assert.ok(!b.messages.join().includes('alex'), 'aucun pseudo dans les alertes');
 });
 test('photo déjà ouverte', async () => {
   const b = monter([fil('Opened')]);
   await b.lancer();
-  assert.deepEqual(b.messages.slice(1), ['c1 : photo déjà ouverte']);
+  assert.deepEqual(b.messages.slice(1), ['Photo déjà ouverte']);
 });
 test('nouveaux messages pendant la surveillance', async () => {
   const b = monter([fil('11:11 PM'), fil('11:11 PM', [T('c'), P('11:15 PM')]), fil('Opened', [T('c'), P('11:15 PM')])]);
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'c1 : photo ouverte');
+  assert.equal(b.messages.at(-1), 'Photo ouverte');
 });
 test('aucune photo', async () => {
   const b = monter([[T('a'), T('b')]]);
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'c1 : aucune photo trouvée');
+  assert.equal(b.messages.at(-1), 'Aucune photo trouvée');
 });
 test('délai dépassé', async () => {
   const b = monter([fil('11:11 PM')]);
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'c1 : délai dépassé, arrêt');
+  assert.equal(b.messages.at(-1), 'Délai dépassé, arrêt');
 });
 test('une lecture ratée est tolérée, six à la suite non', async () => {
   const a = monter([fil('11:11 PM'), fil(''), fil('11:11 PM'), fil('Opened')]);
   await a.lancer();
-  assert.equal(a.messages.at(-1), 'c1 : photo ouverte');
+  assert.equal(a.messages.at(-1), 'Photo ouverte');
   const b = monter([fil('11:11 PM'), fil('???')]);
   await b.lancer();
   assert.equal(b.messages.at(-1), 'Statut illisible, Instagram a peut-être changé');
@@ -82,21 +83,22 @@ test('téléphone virtuel en panne et conversation introuvable', async () => {
   assert.equal(a.messages.at(-1), 'Le téléphone virtuel ne démarre pas');
   const b = monter([fil()], { ouverture: 'introuvable' });
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'c1 : conversation introuvable');
+  assert.equal(b.messages.at(-1), 'Conversation introuvable');
 });
 test('désactivation : un seul message, pas d’alerte ensuite', async () => {
   let off;
   const b = monter([fil('11:11 PM')], { apresTour: (i, v) => { if (i === 3) off = v.recevoir({ type: 'off' }); } });
   await b.lancer(); await off;
-  assert.deepEqual(b.messages.slice(1), ['c1 : surveillance activée', 'Surveillance désactivée']);
+  assert.deepEqual(b.messages.slice(1), ['Surveillance activée', 'Surveillance désactivée']);
   assert.deepEqual(b.rangements, [{ eteindre: true }]);
 });
 test('une nouvelle activation remplace la précédente sans éteindre le téléphone', async () => {
   let suite;
   const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('11:11 PM'), fil('Opened')],
-    { apresTour: (i, v) => { if (i === 2) suite = v.recevoir({ type: 'on', code: 'c2' }); } });
+    { apresTour: (i, v) => { if (i === 2) suite = v.recevoir({ type: 'on', pseudo: 'sam.test' }); } });
   await b.lancer(); await suite; await b.veille.tache;
-  assert.equal(b.messages.at(-1), 'c2 : photo ouverte');
+  assert.equal(b.messages.at(-1), 'Photo ouverte');
+  assert.deepEqual(b.ouvertes, ['alex.test', 'sam.test']);
   assert.equal(b.rangements[0].eteindre, false);
 });
 test('etat répond sans rien changer', async () => {
