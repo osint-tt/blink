@@ -6,13 +6,18 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /** Coquille : affiche la page hébergée. Une modification de la page n'exige donc pas de nouvel APK. */
 public class MainActivity extends Activity {
@@ -39,6 +44,7 @@ public class MainActivity extends Activity {
         r.setAllowFileAccess(false);
         r.setAllowContentAccess(false);
         r.setUserAgentString(r.getUserAgentString() + " BlinkAPK/1");
+        web.addJavascriptInterface(new Natif(), "BlinkNatif");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
@@ -83,6 +89,36 @@ public class MainActivity extends Activity {
         String code = codeDe(intent);
         // Le paramètre force un vrai rechargement : changer seulement la partie après # ne suffit pas.
         web.loadUrl(code == null ? PAGE : PAGE + "?n=" + System.currentTimeMillis() + "#code=" + code);
+    }
+
+    /** ntfy refuse les envois venant d'une page web : c'est l'app qui envoie. Commandes limitées à une liste fixe. */
+    private final class Natif {
+        @JavascriptInterface
+        public void envoyer(String canal, String commande, int numero) {
+            boolean permis = canal != null && commande != null && canal.matches("[A-Za-z0-9_-]{32,64}")
+                    && commande.matches("on:c[0-9]{1,2}|off|etat");
+            new Thread(() -> {
+                boolean ok = permis && poster(canal, commande);
+                runOnUiThread(() -> web.evaluateJavascript("blinkReponse(" + numero + "," + ok + ")", null));
+            }).start();
+        }
+
+        private boolean poster(String canal, String commande) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL("https://ntfy.sh/" + canal).openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                try (OutputStream s = c.getOutputStream()) { s.write(commande.getBytes(StandardCharsets.UTF_8)); }
+                return c.getResponseCode() == 200;
+            } catch (java.io.IOException e) {
+                return false;
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
     }
 
     private void ouvrirAilleurs(Uri u) {

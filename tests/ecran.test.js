@@ -57,3 +57,11 @@ test('nom de conversation exact, avec accents et caractères codés', () => {
   assert.equal(lignesNommees(e, 'Zoé & Max').length, 1);
   assert.equal(lignesNommees(e, 'Alex').length, 1);
 });
+
+test('un message qui ressemble à un statut ou à une photo ne trompe pas la lecture', () => {
+  const fil = (statut) => [T('z'), T('a'), { texte: 'ok', moi: true }, { texte: 'Opened', moi: true }, P(statut), T('Photo')];
+  const cible = lire(fil('11:11 PM')).at(-1);
+  const apres = lire(fil('11:11 PM'), { balaye: true });
+  assert.equal(apres.length, 1);
+  assert.equal(retrouver(cible, apres).statut, '11:11 PM');
+});

@@ -28,39 +28,51 @@ function analyser(xml) {
 }
 
 const aplatir = (n) => [n, ...n.enfants.flatMap(aplatir)];
-const parId = (racine, id) => aplatir(racine).filter((n) => n.id === id);
+const parIds = (racine, ids) => aplatir(racine).find((n) => ids.includes(n.id));
 const milieuY = (n) => (n.zone[1] + n.zone[3]) / 2;
 const hacher = (t) => createHash('sha256').update(t).digest('base64').slice(0, 12);
 
 function situer(racine) {
   const noeuds = aplatir(racine);
-  if (noeuds.some((n) => n.id === L.ids.listeMessages)) return 'conversation';
-  if (noeuds.some((n) => n.id === L.ids.boite)) return 'boite';
+  if (noeuds.some((n) => L.ids.listeMessages.includes(n.id))) return 'conversation';
+  if (noeuds.some((n) => L.ids.boite.includes(n.id))) return 'boite';
   if (noeuds.some((n) => L.connexion.test(n.texte) || L.connexion.test(n.desc))) return 'connexion';
   return 'autre';
 }
 
 const normaliser = (t) => t.normalize('NFC').trim().toLowerCase();
 const lignesNommees = (racine, titre) => aplatir(racine).filter((n) => normaliser(n.texte) === normaliser(titre));
-const titreOuvert = (racine) => parId(racine, L.ids.titreConversation)[0]?.texte || '';
+const titreOuvert = (racine) => parIds(racine, L.ids.titreConversation)?.texte || '';
+
+const contient = (zone, n) => {
+  const x = (n.zone[0] + n.zone[2]) / 2;
+  const y = milieuY(n);
+  return x >= zone[0] && x <= zone[2] && y >= zone[1] && y <= zone[3];
+};
 
 // Photos envoyées visibles, de haut en bas. `dessus` décrit les messages précédents (hachés, en mémoire
 // uniquement) : c'est ce qui permet de retrouver la même photo quand d'autres messages arrivent.
 function photosEnvoyees(racine) {
-  const liste = parId(racine, L.ids.listeMessages)[0];
+  const liste = parIds(racine, L.ids.listeMessages);
   if (!liste) return [];
-  const droite = liste.zone[2];
-  const statuts = parId(racine, L.ids.statut);
-  const contenus = liste.enfants.map((e) =>
-    hacher(aplatir(e).filter((n) => n.id !== L.ids.statut).map((n) => n.texte).filter(Boolean).join('\n')));
-  return liste.enfants.flatMap((e, i) => {
-    const photo = aplatir(e).find((n) => n.id === L.ids.photo);
+  const [gauche, , droite] = liste.zone;
+  const largeur = droite - gauche;
+  const noeuds = aplatir(liste);
+  const bulles = noeuds.filter((n) => L.descriptionPhoto.test(n.desc));
+  const estStatut = (n) => n.id === L.ids.statut || L.texteStatut.test(n.texte);
+  // Balayés, les statuts apparaissent à droite des bulles, dans le dernier tiers de l'écran.
+  const statuts = noeuds.filter((n) => n.texte && estStatut(n) && n.zone[0] >= gauche + largeur * 0.6);
+  const contenus = noeuds.filter((n) => n.texte && !estStatut(n));
+  const empreintes = contenus.map((n) => hacher(n.texte));
+  return contenus.flatMap((n, i) => {
+    if (!L.motPhoto.test(n.texte)) return [];
+    const bulle = bulles.find((b) => contient(b.zone, n));
     // Les bulles reçues restent dans la moitié gauche, que la conversation soit balayée ou non.
-    if (!photo || photo.zone[2] < droite * 0.5) return [];
-    const statut = statuts.find((s) => Math.abs(milieuY(s) - milieuY(photo)) < 30);
-    // Le premier élément visible peut être coupé par le bord : on ne s'y fie pas.
-    const dessus = contenus.slice(Math.max(1, i - 6), i).reverse();
-    return [{ y: Math.round(milieuY(photo)), statut: statut?.texte || '', dessus }];
+    if (!bulle || bulle.zone[2] < gauche + largeur * 0.5) return [];
+    const statut = statuts.find((s) => Math.abs(milieuY(s) - milieuY(n)) < 30);
+    // Le premier texte visible peut être coupé par le bord : on ne s'y fie pas.
+    const dessus = empreintes.slice(Math.max(1, i - 6), i).reverse();
+    return [{ y: Math.round(milieuY(n)), statut: statut?.texte || '', dessus }];
   });
 }
 

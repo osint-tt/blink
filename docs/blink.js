@@ -3,7 +3,8 @@ const NTFY = 'https://ntfy.sh';
 const CLE = 'blink-config';
 const SANS_REPONSE_MS = 120000;
 const $ = (id) => document.getElementById(id);
-const dansApp = navigator.userAgent.includes('BlinkAPK');
+const natif = window.BlinkNatif;
+
 
 // Le code contient les deux canaux et les codes courts. Il reste sur ce téléphone.
 function decoder(code) {
@@ -39,13 +40,19 @@ function ecouter() {
   flux.onmessage = recevoir;
 }
 
+// ntfy refuse les envois venant d'une page web : c'est l'app Android qui envoie la commande.
+const envois = new Map();
+window.blinkReponse = (numero, ok) => { envois.get(numero)?.(ok); envois.delete(numero); };
+let numeroEnvoi = 0;
+const poster = (commande) => new Promise((fini) => {
+  envois.set(++numeroEnvoi, fini);
+  natif.envoyer(config.c, commande, numeroEnvoi);
+});
+
 async function envoyer(commande, texte) {
   clearTimeout(attente);
   afficher(texte, null);
-  try {
-    const r = await fetch(`${NTFY}/${config.c}`, { method: 'POST', body: commande });
-    if (!r.ok) throw new Error(String(r.status));
-  } catch {
+  if (!(await poster(commande))) {
     afficher('Commande non envoyée. Vérifie ta connexion.');
     return;
   }
@@ -76,9 +83,11 @@ function ouvrirInstallation(code = '') {
   $('installation').hidden = false;
   $('code').value = code;
   $('erreur').textContent = '';
-  const versApp = Boolean(code) && !dansApp && /Android/.test(navigator.userAgent);
-  $('versApp').hidden = !versApp;
-  if (versApp) $('ouvrirApp').href = `intent://config/${encodeURIComponent(code)}#Intent;scheme=blink;package=io.github.osinttt.blink;end`;
+  $('formulaire').hidden = !natif;
+  $('versApp').hidden = Boolean(natif);
+  $('ouvrirApp').hidden = !code;
+  $('sansCode').hidden = Boolean(code);
+  if (code) $('ouvrirApp').href = `intent://config/${encodeURIComponent(code)}#Intent;scheme=blink;package=io.github.osinttt.blink;end`;
 }
 
 $('formulaire').addEventListener('submit', (e) => {
@@ -102,5 +111,5 @@ const recu = new URLSearchParams(location.hash.slice(1)).get('code');
 if (location.hash) history.replaceState(null, '', location.pathname);
 try { config = JSON.parse(localStorage.getItem(CLE)); } catch { config = null; }
 if (recu) ouvrirInstallation(recu);
-else if (config) ouvrirControle();
+else if (config && natif) ouvrirControle();
 else ouvrirInstallation();

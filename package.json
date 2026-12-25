@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Alerte quand une photo éphémère que j'ai envoyée est ouverte",
-  "scripts": { "test": "node --test tests/*.test.js", "configurer": "node pc/configurer.js", "demarrer": "node pc/blink.js" },
+  "scripts": { "test": "node tests/tout.js", "configurer": "node pc/configurer.js", "demarrer": "node pc/blink.js" },
   "engines": { "node": ">=20" },
   "dependencies": { "qrcode-generator": "1.4.4" }
 }
