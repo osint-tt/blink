@@ -1,0 +1,8 @@
+# Secrets et données locales : jamais dans Git
+*.local.json
+secrets/
+*.keystore
+# Produits de construction
+android/build/
+node_modules/
+*.log

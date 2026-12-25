@@ -1,0 +1,106 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Veille } = require('../pc/lib/veille');
+const { analyser } = require('../pc/lib/ecran');
+const { conversation, noeud } = require('./aide');
+const T = (texte) => ({ texte });
+const P = (statut) => ({ photo: 'envoyee', statut });
+const fil = (statut, suite = []) => [T('z'), T('a'), T('b'), P(statut), ...suite];
+
+// Chaque élément de `scenes` est une liste de messages, 'connexion' ou null ; la dernière scène se répète.
+function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {} } = {}) {
+  let i = 0; let t = 0;
+  const messages = []; const rangements = [];
+  const scene = () => scenes[Math.min(i, scenes.length - 1)];
+  const rendre = (balaye) => {
+    const s = scene();
+    if (s === null) return null;
+    return analyser(s === 'connexion' ? noeud('', 'Log in', [0, 0, 9, 9]) : conversation(s, { balaye }));
+  };
+  const veille = new Veille({
+    config: { conversations: { c1: 'Alex', c2: 'Sam' }, delaiMaxHeures: 12, intervalleSecondes: 10 },
+    publier: async (m, p) => { messages.push(m); return p; },
+    maintenant: () => t,
+    pause: async (ms) => { t += ms; await new Promise(setImmediate); },
+    telephone: {
+      allumer: async () => demarre,
+      ouvrirConversation: async () => ouverture,
+      lire: async () => rendre(false),
+      lireStatuts: async () => { const r = rendre(true); i++; await apresTour(i, veille); return r; },
+      remonter: async () => {},
+      ranger: async (o) => { rangements.push(o); },
+    },
+  });
+  return { veille, messages, rangements, lancer: async (c = { type: 'on', code: 'c1' }) => { await veille.recevoir(c); await veille.tache; } };
+}
+
+test('photo ouverte pendant la surveillance : une seule alerte, puis arrêt', async () => {
+  const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('Opened')]);
+  await b.lancer();
+  assert.deepEqual(b.messages, ['c1 : préparation', 'c1 : surveillance activée', 'c1 : photo ouverte']);
+  assert.equal(b.veille.etat(), 'Aucune surveillance');
+  assert.equal(b.rangements.length, 1);
+});
+test('photo déjà ouverte', async () => {
+  const b = monter([fil('Opened')]);
+  await b.lancer();
+  assert.deepEqual(b.messages.slice(1), ['c1 : photo déjà ouverte']);
+});
+test('nouveaux messages pendant la surveillance', async () => {
+  const b = monter([fil('11:11 PM'), fil('11:11 PM', [T('c'), P('11:15 PM')]), fil('Opened', [T('c'), P('11:15 PM')])]);
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'c1 : photo ouverte');
+});
+test('aucune photo', async () => {
+  const b = monter([[T('a'), T('b')]]);
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'c1 : aucune photo trouvée');
+});
+test('délai dépassé', async () => {
+  const b = monter([fil('11:11 PM')]);
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'c1 : délai dépassé, arrêt');
+});
+test('une lecture ratée est tolérée, six à la suite non', async () => {
+  const a = monter([fil('11:11 PM'), fil(''), fil('11:11 PM'), fil('Opened')]);
+  await a.lancer();
+  assert.equal(a.messages.at(-1), 'c1 : photo ouverte');
+  const b = monter([fil('11:11 PM'), fil('???')]);
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'Statut illisible, Instagram a peut-être changé');
+});
+test('session Instagram déconnectée, au départ ou en cours', async () => {
+  const a = monter([fil()], { ouverture: 'connexion' });
+  await a.lancer();
+  const b = monter([fil('11:11 PM'), 'connexion']);
+  await b.lancer();
+  for (const x of [a, b]) assert.equal(x.messages.at(-1), 'Connexion Instagram nécessaire sur le PC');
+});
+test('téléphone virtuel en panne et conversation introuvable', async () => {
+  const a = monter([fil()], { demarre: false });
+  await a.lancer();
+  assert.equal(a.messages.at(-1), 'Le téléphone virtuel ne démarre pas');
+  const b = monter([fil()], { ouverture: 'introuvable' });
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'c1 : conversation introuvable');
+});
+test('désactivation : un seul message, pas d’alerte ensuite', async () => {
+  let off;
+  const b = monter([fil('11:11 PM')], { apresTour: (i, v) => { if (i === 3) off = v.recevoir({ type: 'off' }); } });
+  await b.lancer(); await off;
+  assert.deepEqual(b.messages.slice(1), ['c1 : surveillance activée', 'Surveillance désactivée']);
+  assert.deepEqual(b.rangements, [{ eteindre: true }]);
+});
+test('une nouvelle activation remplace la précédente sans éteindre le téléphone', async () => {
+  let suite;
+  const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('11:11 PM'), fil('Opened')],
+    { apresTour: (i, v) => { if (i === 2) suite = v.recevoir({ type: 'on', code: 'c2' }); } });
+  await b.lancer(); await suite; await b.veille.tache;
+  assert.equal(b.messages.at(-1), 'c2 : photo ouverte');
+  assert.equal(b.rangements[0].eteindre, false);
+});
+test('etat répond sans rien changer', async () => {
+  const b = monter([fil()]);
+  await b.veille.recevoir({ type: 'etat' });
+  assert.deepEqual(b.messages, ['Aucune surveillance']);
+});

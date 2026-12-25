@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://ntfy.sh">
+<title>Blink</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="controle" hidden>
+  <h1>Blink</h1>
+  <p id="etat" role="status" aria-live="polite">Connexion…</p>
+  <p id="heure"></p>
+  <div id="conversations"></div>
+  <button id="off" type="button">Désactiver</button>
+  <nav>
+    <button id="actualiser" type="button" class="discret">Actualiser</button>
+    <a id="alertes" class="discret">Activer les alertes</a>
+    <button id="reglages" type="button" class="discret">Changer le code</button>
+  </nav>
+</main>
+<main id="installation" hidden>
+  <h1>Blink</h1>
+  <div id="versApp" hidden>
+    <p>Ouvre ce code dans l'app Blink.</p>
+    <a id="ouvrirApp" class="bouton">Ouvrir dans Blink</a>
+    <p>L'app n'est pas encore installée ? <a href="https://github.com/osint-tt/blink/releases/latest/download/blink.apk">Télécharger l'APK</a>, puis reviens ici.</p>
+  </div>
+  <form id="formulaire">
+    <label for="code">Code d'installation affiché par le PC</label>
+    <textarea id="code" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea>
+    <p id="erreur" role="alert"></p>
+    <button type="submit">Enregistrer sur ce téléphone</button>
+  </form>
+</main>
+<script src="blink.js"></script>
+</body>
+</html>

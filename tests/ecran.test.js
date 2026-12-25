@@ -1,0 +1,59 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { analyser, situer, lignesNommees, photosEnvoyees, retrouver, lireStatut } = require('../pc/lib/ecran');
+const { conversation, boite, noeud } = require('./aide');
+const lire = (m, o) => photosEnvoyees(analyser(conversation(m, o)));
+const T = (texte) => ({ texte });
+const P = (statut, photo = 'envoyee') => ({ photo, statut });
+
+test('statuts anglais et français', () => {
+  for (const s of ['Opened', 'Replayed', 'Ouverte', 'ouvert', 'Relue']) assert.equal(lireStatut(s), 'ouverte', s);
+  for (const s of ['11:11 PM', '23:11', 'Yesterday 9:05 AM', 'Hier 21:05', 'Sent', 'Delivered']) assert.equal(lireStatut(s), 'attente', s);
+  for (const s of ['', 'xyz']) assert.equal(lireStatut(s), 'illisible', s);
+});
+
+test('le statut est associé à la bonne photo', () => {
+  const p = lire([T('a'), T('b'), P('Opened'), P('11:11 PM')], { balaye: true });
+  assert.deepEqual(p.map((x) => x.statut), ['Opened', '11:11 PM']);
+});
+
+test('les photos reçues sont ignorées, balayées ou non', () => {
+  for (const balaye of [false, true]) assert.equal(lire([T('a'), P('Opened', 'recue'), T('b')], { balaye }).length, 0);
+});
+
+test('la même photo est retrouvée après de nouveaux messages et une nouvelle photo', () => {
+  const avant = [T('zéro'), T('a'), T('b'), P('11:11 PM')];
+  const cible = lire(avant).at(-1);
+  const apres = lire([...avant.slice(0, 3), P('Opened'), T('c'), T('d'), P('11:20 PM')], { balaye: true });
+  assert.equal(retrouver(cible, apres).statut, 'Opened');
+});
+
+test('photos à la suite : la dernière reste la cible', () => {
+  const cible = lire([T('z'), T('a'), P(), P(), P()]).at(-1);
+  const apres = lire([T('z'), T('a'), P('Opened'), P('Opened'), P('11:11 PM'), P('11:12 PM')], { balaye: true });
+  assert.equal(retrouver(cible, apres), apres[2]);
+});
+
+test('une réaction ajoutée plus haut ne fait pas perdre la photo', () => {
+  const cible = lire([T('z'), T('a'), T('b'), T('c'), P()]).at(-1);
+  const apres = lire([T('z'), T('a'), T('b ❤'), T('c'), P('Opened')], { balaye: true });
+  assert.equal(retrouver(cible, apres).statut, 'Opened');
+});
+
+test('photo sortie de l’écran : pas de confusion avec une autre', () => {
+  const cible = lire([T('z'), T('a'), T('b'), P()]).at(-1);
+  assert.equal(retrouver(cible, lire([T('m'), T('n'), T('o'), T('p'), P('Opened')], { balaye: true })), null);
+});
+
+test('reconnaît la messagerie, la conversation et la page de connexion', () => {
+  assert.equal(situer(analyser(boite(['Alex']))), 'boite');
+  assert.equal(situer(analyser(conversation([T('a')]))), 'conversation');
+  assert.equal(situer(analyser(noeud('', 'Log in', [0, 0, 9, 9]))), 'connexion');
+  assert.equal(situer(analyser(noeud('', 'Autre', [0, 0, 9, 9]))), 'autre');
+});
+
+test('nom de conversation exact, avec accents et caractères codés', () => {
+  const e = analyser(boite(['Zoé &amp; Max', 'Alexandre', 'alex']));
+  assert.equal(lignesNommees(e, 'Zoé & Max').length, 1);
+  assert.equal(lignesNommees(e, 'Alex').length, 1);
+});
