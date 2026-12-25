@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
         r.setDomStorageEnabled(true);
         r.setAllowFileAccess(false);
         r.setAllowContentAccess(false);
+        r.setCacheMode(WebSettings.LOAD_NO_CACHE);
         r.setUserAgentString(r.getUserAgentString() + " BlinkAPK/1");
         web.addJavascriptInterface(new Natif(), "BlinkNatif");
         web.setWebViewClient(new WebViewClient() {
