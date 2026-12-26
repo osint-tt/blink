@@ -84,19 +84,21 @@ public class Veille extends Service {
 
     @Override
     public int onStartCommand(Intent i, int drapeaux, int id) {
+        SharedPreferences m = memoire(this);
+        String commande = i == null ? null : i.getStringExtra("commande");
         try {
-            startForeground(ID_SUIVI, suivi("Demande envoyée"));
+            startForeground(ID_SUIVI, suivi(commande == null ? m.getString("texte", "Demande envoyée") : "Demande envoyée"));
         } catch (RuntimeException e) {
             stopSelf(); // Android refuse le démarrage en arrière-plan : l'écoute reprendra à l'ouverture de l'app.
             return START_NOT_STICKY;
         }
-        SharedPreferences m = memoire(this);
-        String commande = i == null ? null : i.getStringExtra("commande");
         if (commande == null && !m.contains("alertes")) {
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
+        // Une ancienne alerte encore affichée ferait croire que la nouvelle photo est déjà ouverte.
+        if (commande != null) getSystemService(NotificationManager.class).cancel(ID_ALERTE);
         int g;
         synchronized (verrou) { g = ++generation; }
         couper();
@@ -186,7 +188,7 @@ public class Veille extends Service {
         if (priorite >= 3) { finir(g, texte); return true; }
         synchronized (verrou) {
             if (g != generation) return true;
-            SharedPreferences.Editor e = m.edit().putBoolean("repondu", true);
+            SharedPreferences.Editor e = m.edit().putBoolean("repondu", true).putString("texte", texte);
             if (texte.startsWith("Surveillance")) e.putBoolean("activee", true);
             e.commit();
             getSystemService(NotificationManager.class).notify(ID_SUIVI, suivi(texte));

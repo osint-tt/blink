@@ -5,7 +5,7 @@ Une alerte sur le téléphone quand une photo éphémère **que j'ai envoyée** 
 ```
 App Blink (téléphone) --> ntfy, canal COMMANDES --> PC : allume un téléphone Android virtuel
                                                        ouvre la conversation, lit le statut
-App ntfy (téléphone)  <-- ntfy, canal ALERTES   <-- PC : « photo ouverte », puis arrêt
+App Blink (téléphone) <-- ntfy, canal ALERTES   <-- PC : « photo ouverte », puis arrêt
 ```
 
 Pourquoi un téléphone virtuel : le site instagram.com n'affiche pas le statut « Ouverte ». L'app mobile, si.
@@ -30,7 +30,7 @@ Il faut Windows, [Node.js 20+](https://nodejs.org), Android Studio (émulateur e
    ```powershell
    powershell -ExecutionPolicy Bypass -File pc\installer.ps1
    ```
-5. **App du téléphone.** Installe [ntfy](https://play.google.com/store/apps/details?id=io.heckel.ntfy) et [l'APK Blink](https://github.com/osint-tt/blink/releases/latest/download/blink.apk). Ouvre `secrets/telephone.html` sur le PC, scanne le code, touche « Ouvrir dans Blink », puis « Enregistrer ». Touche enfin « Activer les alertes ».
+5. **App du téléphone.** Installe [l'APK Blink](https://github.com/osint-tt/blink/releases/latest/download/blink.apk). Ouvre `secrets/telephone.html` sur le PC, scanne le code, touche « Ouvrir dans Blink », puis « Enregistrer ». Touche enfin « Autoriser les notifications », puis « Autoriser en arrière-plan ». L'app ntfy n'est pas nécessaire : Blink reçoit lui-même les alertes, le site ntfy.sh ne sert que de relais.
 
 L'APK affiche la page du dossier `docs/`, hébergée sur GitHub Pages : une modification envoyée sur GitHub apparaît dans l'app en quelques minutes, sans nouvel APK.
 
@@ -38,11 +38,13 @@ L'APK affiche la page du dossier `docs/`, hébergée sur GitHub Pages : une modi
 
 Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis touche « Surveiller ». L'alerte dit seulement « Photo ouverte » : le pseudo n'est affiché que dans l'app.
 
+Pendant la surveillance, une notification discrète reste affichée : c'est elle qui permet à Android de garder Blink à l'écoute, même app fermée ou écran éteint. Elle disparaît avec l'alerte. Après une coupure de réseau, Blink récupère l'alerte manquée.
+
 ## Réglages
 
-**ntfy, indispensable** : ouvre le canal des alertes, puis ⋮ > Paramètres, et active « Réception instantanée ». Sans elle, les alertes passent par Firebase et peuvent n'apparaître qu'en actualisant ntfy à la main. Laisse la notification fixe de ntfy et ne balaie pas l'app.
+**Xiaomi** : dans Blink, touche « Démarrage automatique (Xiaomi) » et active Blink. Dans Paramètres > Applications > Blink, choisis « Aucune restriction » pour la batterie et autorise les notifications flottantes et sur l'écran de verrouillage. Dans l'app de la montre, autorise les notifications de Blink.
 
-**Xiaomi**, pour l'app ntfy : Paramètres > Applications > ntfy, active « Démarrage automatique » et choisis « Aucune restriction » pour la batterie. Dans l'app de la montre, autorise les notifications de ntfy.
+Un arrêt forcé (Paramètres > Applications > Forcer l'arrêt) coupe l'écoute : l'alerte n'arrive alors qu'à la réouverture de Blink.
 
 **Windows** : Paramètres > Système > Alimentation. L'écran peut s'éteindre, mais mets la veille sur « Jamais » quand le PC est branché.
 
