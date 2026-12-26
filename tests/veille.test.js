@@ -24,6 +24,7 @@ function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {}
     pause: async (ms) => { t += ms; await new Promise(setImmediate); },
     telephone: {
       allumer: async () => demarre,
+      attendreCalme: async () => {},
       ouvrirConversation: async (p) => { ouvertes.push(p); return { resultat: ouverture, ecran: ouverture === 'ok' ? rendre(false) : undefined }; },
       lire: async () => rendre(false),
       lireStatuts: async () => { const r = rendre(true); i++; await apresTour(i, veille); return r; },
@@ -90,6 +91,9 @@ test('téléphone virtuel en panne et conversation introuvable', async () => {
   const b = monter([fil()], { ouverture: 'introuvable' });
   await b.lancer();
   assert.equal(b.messages.at(-1), 'Conversation introuvable');
+  const c = monter([fil()], { ouverture: 'illisible' });
+  await c.lancer();
+  assert.equal(c.messages.at(-1), 'Écran illisible sur le PC, réessaie');
 });
 test('désactivation : un seul message, pas d’alerte ensuite', async () => {
   let off;

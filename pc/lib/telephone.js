@@ -92,12 +92,14 @@ class Telephone {
 
   // Ferme Instagram, puis le téléphone virtuel seulement si c'est nous qui l'avons allumé.
   async ranger({ eteindre = true } = {}) {
-    if (this.allumeParNous && !(await this.pret())) {
+    if (this.allumeParNous && !(await this.attendrePret(20000, () => true))) {
       this.allumeParNous = false;
       await this.forcerArret();
       return;
     }
     try { await this.shell(`input keyevent 3; am force-stop ${L.paquet}`, 10000); } catch { /* déjà éteint */ }
+    // L'état est enregistré à l'extinction : mieux vaut qu'il soit au repos.
+    if (this.allumeParNous && eteindre) await this.attendreCalme(15000);
     if (!this.allumeParNous || !eteindre) return;
     this.allumeParNous = false;
     try { await this.adb(['emu', 'kill'], 15000); } catch { /* déjà éteint */ }
@@ -132,18 +134,44 @@ class Telephone {
     }
   }
 
-  // Renvoie { resultat, ecran } : 'ok', 'connexion' ou 'introuvable'.
-  async ouvrirConversation(pseudo, continuer) {
-    if (!PSEUDO.test(pseudo)) return { resultat: 'introuvable' };
-    await this.shell(`am force-stop ${L.paquet}; am start -W -a android.intent.action.VIEW -d '${L.lienConversation(pseudo)}' -p ${L.paquet}`, 40000).catch(() => {});
-    for (let i = 0; i < 8 && continuer(); i++) {
-      const ecran = await this.lire();
-      const lieu = ecran ? situer(ecran) : 'autre';
-      if (lieu === 'connexion') return { resultat: 'connexion' };
-      if (lieu === 'conversation' && estAvec(ecran, pseudo)) return { resultat: 'ok', ecran };
+  // Renvoie { resultat, ecran } : 'ok', 'connexion', 'introuvable' ou 'illisible'.
+  // Après un réveil, les services Google occupent parfois tout le processeur : on les laisse finir.
+  async attendreCalme(ms, continuer = () => true) {
+    const debut = Date.now();
+    while (continuer() && Date.now() - debut < ms) {
+      try {
+        const [a, b] = (await this.shell('head -1 /proc/stat; sleep 1; head -1 /proc/stat', 10000)).trim().split('\n')
+          .map((l) => l.trim().split(/\s+/).slice(1, 9).map(Number));
+        const total = b.reduce((n, v, k) => n + v - a[k], 0);
+        const repos = b[3] - a[3] + b[4] - a[4];
+        if (total > 0 && repos / total > 0.5) break;
+      } catch { /* trop occupé pour répondre */ }
       await pause(1000);
     }
-    return { resultat: 'introuvable' };
+    const duree = Math.round((Date.now() - debut) / 1000);
+    if (duree > 5) this.journal(`attente du calme : ${duree} s`);
+  }
+
+  // « introuvable » seulement si l'écran a été lu et ne montre pas la conversation ; sinon « illisible ».
+  async ouvrirConversation(pseudo, continuer) {
+    if (!PSEUDO.test(pseudo)) return { resultat: 'introuvable' };
+    const fin = Date.now() + 150000;
+    let lus = 0;
+    for (let essai = 0; essai < 3 && continuer() && Date.now() < fin; essai++) {
+      if (essai) this.journal('conversation pas affichée, nouvel essai');
+      await this.shell(`am force-stop ${L.paquet}; am start -W -a android.intent.action.VIEW -d '${L.lienConversation(pseudo)}' -p ${L.paquet}`, 40000).catch(() => {});
+      for (let i = 0; i < 6 && continuer() && Date.now() < fin; i++) {
+        const ecran = await this.lire();
+        if (ecran) lus++;
+        const lieu = ecran ? situer(ecran) : 'autre';
+        if (lieu === 'connexion') return { resultat: 'connexion' };
+        if (lieu === 'conversation' && estAvec(ecran, pseudo)) return { resultat: 'ok', ecran };
+        await pause(1000);
+      }
+      if (lus >= 8) break;
+      await this.attendreCalme(20000, continuer);
+    }
+    return { resultat: lus >= 4 ? 'introuvable' : 'illisible' };
   }
 }
 

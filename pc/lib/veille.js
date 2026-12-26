@@ -52,10 +52,12 @@ class Veille {
 
     if (!(await telephone.allumer(encore))) return encore() ? ['Le téléphone virtuel ne démarre pas', 4] : null;
     this.journal('téléphone prêt');
+    await telephone.attendreCalme(40000, encore);
     const ouverture = await telephone.ouvrirConversation(session.pseudo, encore);
     this.journal(`conversation ${ouverture.resultat}`);
     if (!encore()) return null;
     if (ouverture.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
+    if (ouverture.resultat === 'illisible') return ['Écran illisible sur le PC, réessaie', 4];
     if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
     let cible = await this.viser(ouverture.ecran);
