@@ -64,3 +64,20 @@ test('un message qui ressemble à un statut ou à une photo ne trompe pas la lec
   assert.equal(apres.length, 1);
   assert.equal(retrouver(cible, apres).statut, '11:11 PM');
 });
+
+test('des messages plus anciens, datés autrement, ne font pas perdre la photo', () => {
+  for (const date of ['Dec 12, 3:05 PM', '12/12/26, 3:05 PM', '12 déc. à 15:05', 'Format inconnu']) {
+    const fil = (statut) => [...['z', 'a', 'b', 'c'].map((texte) => ({ texte, moi: true, statut: date })), P(statut)];
+    const cible = lire(fil('3:05 PM')).at(-1);
+    for (const statut of ['3:05 PM', 'Opened']) {
+      const apres = photosEnvoyees(analyser(conversation(fil(statut), { balaye: true })), true);
+      assert.equal(retrouver(cible, apres)?.statut, statut, date);
+    }
+  }
+});
+
+test('une photo ancienne affiche sa date complète', () => {
+  const fil = [T('z'), T('a'), T('b'), P('Dec 12, 3:05 PM')];
+  const apres = photosEnvoyees(analyser(conversation(fil, { balaye: true })), true);
+  assert.equal(lireStatut(retrouver(lire(fil).at(-1), apres).statut), 'attente');
+});

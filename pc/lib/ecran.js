@@ -54,7 +54,7 @@ const contient = (zone, n) => {
 
 // Photos envoyées visibles, de haut en bas. `dessus` décrit les messages précédents (hachés, en mémoire
 // uniquement) : c'est ce qui permet de retrouver la même photo quand d'autres messages arrivent.
-function photosEnvoyees(racine) {
+function photosEnvoyees(racine, balaye = false) {
   const liste = parIds(racine, L.ids.listeMessages);
   if (!liste) return [];
   const [gauche, , droite] = liste.zone;
@@ -62,9 +62,11 @@ function photosEnvoyees(racine) {
   const noeuds = aplatir(liste);
   const bulles = noeuds.filter((n) => L.descriptionPhoto.test(n.desc));
   const estStatut = (n) => n.id === L.ids.statut || L.texteStatut.test(n.texte);
-  // Balayés, les statuts apparaissent à droite des bulles, dans le dernier tiers de l'écran.
-  const statuts = noeuds.filter((n) => n.texte && estStatut(n) && n.zone[0] >= gauche + largeur * 0.6);
-  const contenus = noeuds.filter((n) => n.texte && !estStatut(n));
+  // Balayés, les statuts apparaissent à droite des bulles, dans le dernier tiers de l'écran. Aucun message ne
+  // commence là : la position suffit, quel que soit le format de la date.
+  const aDroite = (n) => n.zone[0] >= gauche + largeur * 0.6;
+  const statuts = noeuds.filter((n) => n.texte && aDroite(n) && (balaye || estStatut(n)));
+  const contenus = noeuds.filter((n) => n.texte && !estStatut(n) && !(balaye && aDroite(n)));
   const empreintes = contenus.map((n) => hacher(n.texte));
   return contenus.flatMap((n, i) => {
     if (!L.motPhoto.test(n.texte)) return [];
@@ -103,4 +105,7 @@ function lireStatut(texte) {
   return 'illisible';
 }
 
-module.exports = { analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };
+// Forme d'un texte sans son contenu, pour le journal : « Dec 12, 3:05 PM » devient « aaa 99, 9:99 aa ».
+const masquer = (t) => t.slice(0, 30).replace(/\p{L}/gu, 'a').replace(/\p{N}/gu, '9');
+
+module.exports = { masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };
