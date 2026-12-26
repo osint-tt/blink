@@ -56,17 +56,26 @@ class Veille {
     if (ouverture.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
     if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
-    const cible = await this.viser(ouverture.ecran);
+    let cible = await this.viser(ouverture.ecran);
     if (!cible) return ['Aucune photo trouvée', 3];
     let dejaVue = cible;
 
     const limite = this.maintenant() + config.delaiMaxHeures * 3600000;
     let echecs = 0;
+    let verifications = 0;
     while (encore()) {
       const { statut, connexion } = await this.releve(cible, dejaVue);
       dejaVue = null;
       if (!encore()) return null;
       if (connexion) return ['Connexion Instagram nécessaire sur le PC', 4];
+      if (statut === 'ouverte' && session.etape !== 'surveillance' && verifications < 2) {
+        // Juste après l'ouverture, Instagram peut afficher d'anciens messages : on laisse arriver les nouveaux.
+        verifications++;
+        await this.attendre(5000, encore);
+        cible = (await this.viser()) || cible;
+        dejaVue = cible;
+        continue;
+      }
       if (statut === 'ouverte') {
         return session.etape === 'surveillance' ? ['Photo ouverte', 5] : ['Photo déjà ouverte', 3];
       }

@@ -47,6 +47,12 @@ test('photo déjà ouverte', async () => {
   await b.lancer();
   assert.deepEqual(b.messages.slice(1), ['Photo déjà ouverte']);
 });
+test('la nouvelle photo arrive après l’ouverture de la conversation', async () => {
+  const ancien = [T('z'), T('a'), T('b'), P('Opened')];
+  const b = monter([ancien, [...ancien, T('c'), P('11:20 PM')], [...ancien, T('c'), P('Opened')]]);
+  await b.lancer();
+  assert.deepEqual(b.messages.slice(1), ['Surveillance activée', 'Photo ouverte']);
+});
 test('nouveaux messages pendant la surveillance', async () => {
   const b = monter([fil('11:11 PM'), fil('11:11 PM', [T('c'), P('11:15 PM')]), fil('Opened', [T('c'), P('11:15 PM')])]);
   await b.lancer();

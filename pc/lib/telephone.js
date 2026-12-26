@@ -1,5 +1,6 @@
 // Pilote du téléphone virtuel. Il ne sait que lire l'écran, défiler et ouvrir une conversation.
 const { execFile, spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const L = require('./libelles');
 const { analyser, situer, estAvec } = require('./ecran');
@@ -34,28 +35,68 @@ class Telephone {
     try { return (await this.adb(['get-state'], 5000)).trim() === 'device'; } catch { return false; }
   }
 
-  async allumer(continuer) {
-    if (await this.pret()) return true;
-    this.journal('démarrage du téléphone virtuel');
+  // Présent dans la liste d'adb, même bloqué (« offline », « authorizing »).
+  present() {
+    return new Promise((ok) => execFile(this.adbExe, ['devices'], { timeout: 5000, windowsHide: true, encoding: 'utf8' },
+      (e, sortie) => ok(!e && sortie.includes(this.serie))));
+  }
+
+  lancer(aFroid) {
     const args = ['-avd', this.config.nomAvd, '-port', String(this.config.port), '-no-audio', '-no-boot-anim', '-no-metrics'];
     if (!this.config.fenetreVisible) args.push('-no-window');
+    if (aFroid) args.push('-no-snapshot-load');
+    // Journal du dernier démarrage, réécrit à chaque fois.
+    const temporaire = path.join(this.config.dossierAvd, 'temporaire');
+    fs.mkdirSync(temporaire, { recursive: true });
+    const sortie = fs.openSync(path.join(__dirname, '..', 'emulateur.log'), 'w');
     spawn(this.emulateurExe, args, {
-      detached: true, stdio: 'ignore', windowsHide: true,
-      env: { ...process.env, ANDROID_AVD_HOME: this.config.dossierAvd },
+      detached: true, stdio: ['ignore', sortie, sortie], windowsHide: true,
+      env: { ...process.env, ANDROID_AVD_HOME: this.config.dossierAvd, TEMP: temporaire, TMP: temporaire },
     }).on('error', () => {}).unref();
+    fs.closeSync(sortie);
     this.allumeParNous = true;
-    for (const fin = Date.now() + 240000; Date.now() < fin && continuer();) {
-      if (await this.pret()) {
+  }
+
+  async attendrePret(ms, continuer) {
+    for (const fin = Date.now() + ms; Date.now() < fin && continuer();) {
+      if (await this.pret()) return true;
+      await pause(1000);
+    }
+    return false;
+  }
+
+  // Arrêt forcé, sans enregistrer l'état : sinon un état abîmé serait repris la fois suivante.
+  async forcerArret() {
+    const nom = /^[\w.-]+$/.test(this.config.nomAvd) ? this.config.nomAvd : 'Blink';
+    const script = `Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(emulator|qemu-system)' -and $_.CommandLine -match '-avd "?${nom}"? ' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    await new Promise((ok) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 20000, windowsHide: true }, () => ok()));
+    for (let n = 0; n < 15 && (await this.present()); n++) await pause(1000);
+  }
+
+  // Réveil rapide d'abord. S'il échoue, démarrage à froid, plus lent mais sûr.
+  async allumer(continuer) {
+    if (await this.pret()) return true;
+    if (await this.present() && !(await this.attendrePret(10000, continuer))) await this.forcerArret();
+    for (const aFroid of [false, true]) {
+      if (!continuer()) return false;
+      this.journal(aFroid ? 'réveil bloqué, démarrage à froid' : 'démarrage du téléphone virtuel');
+      this.lancer(aFroid);
+      if (await this.attendrePret(aFroid ? 200000 : 35000, continuer)) {
         await this.shell('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 224; wm dismiss-keyguard').catch(() => {});
         return true;
       }
-      await pause(2000);
+      await this.forcerArret();
     }
     return false;
   }
 
   // Ferme Instagram, puis le téléphone virtuel seulement si c'est nous qui l'avons allumé.
   async ranger({ eteindre = true } = {}) {
+    if (this.allumeParNous && !(await this.pret())) {
+      this.allumeParNous = false;
+      await this.forcerArret();
+      return;
+    }
     try { await this.shell(`input keyevent 3; am force-stop ${L.paquet}`, 10000); } catch { /* déjà éteint */ }
     if (!this.allumeParNous || !eteindre) return;
     this.allumeParNous = false;
