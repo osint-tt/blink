@@ -40,6 +40,8 @@ Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis tou
 
 ## Réglages
 
+**ntfy, indispensable** : ouvre le canal des alertes, puis ⋮ > Paramètres, et active « Réception instantanée ». Sans elle, les alertes passent par Firebase et peuvent n'apparaître qu'en actualisant ntfy à la main. Laisse la notification fixe de ntfy et ne balaie pas l'app.
+
 **Xiaomi**, pour l'app ntfy : Paramètres > Applications > ntfy, active « Démarrage automatique » et choisis « Aucune restriction » pour la batterie. Dans l'app de la montre, autorise les notifications de ntfy.
 
 **Windows** : Paramètres > Système > Alimentation. L'écran peut s'éteindre, mais mets la veille sur « Jamais » quand le PC est branché.
