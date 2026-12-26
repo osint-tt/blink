@@ -2,7 +2,7 @@
 const NTFY = 'https://ntfy.sh';
 const SANS_REPONSE_MS = 120000;
 const MAX_RESULTATS = 8;
-const DERNIERE_VERSION = 6; // numéro du dernier APK publié (2.2)
+const DERNIERE_VERSION = 7; // numéro du dernier APK publié (2.3)
 const $ = (id) => document.getElementById(id);
 const natif = window.BlinkNatif;
 // Depuis l'APK 2.0, l'app écoute elle-même les alertes. Avant, c'est l'app ntfy.

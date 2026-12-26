@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- La marge de 1/6 est la zone qu'Android coupe toujours : l'image entière tient dans la partie visible. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
   <background android:drawable="@android:color/white" />
-  <foreground android:drawable="@drawable/logo" />
-  <monochrome android:drawable="@drawable/logo" />
+  <foreground><inset android:drawable="@drawable/logo" android:inset="16.6667%" /></foreground>
+  <monochrome android:drawable="@drawable/silhouette" />
 </adaptive-icon>

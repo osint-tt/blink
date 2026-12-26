@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
 
         /** Permet à la page de proposer une mise à jour. À augmenter à chaque nouvel APK. */
         @JavascriptInterface
-        public int version() { return 6; }
+        public int version() { return 7; }
 
         /** Pseudo à afficher dans les notifications de la prochaine surveillance. Il ne quitte pas le téléphone. */
         @JavascriptInterface
