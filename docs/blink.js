@@ -31,9 +31,16 @@ let choisi = null;
 let flux = null;
 let attente = null;
 
-/* État */
+/* État : une couleur par situation, toujours doublée par le texte */
+const VOYANTS = [
+  [/…$/, 'attente'],
+  [/^Préparation/, 'preparation'],
+  [/^Surveillance (activée|en cours)/, 'active'],
+  [/^Photo (déjà )?ouverte/, 'ouverte'],
+];
 function afficher(texte, quand = new Date()) {
-  $('etat').textContent = texte;
+  $('etat').className = VOYANTS.find(([motif]) => motif.test(texte))?.[1] || 'arret';
+  $('titre').textContent = texte.replace(/…$/, ''); // les points animés viennent du style
   const cible = memoire.lire('cible', '');
   const heure = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
   const concerne = cible && !/^(Aucune surveillance|Contact du PC|Surveillance désactivée)/.test(texte);
