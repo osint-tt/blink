@@ -9,7 +9,7 @@
 <title>Blink</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main id="controle" hidden>
@@ -18,6 +18,7 @@
     <p id="etat">Connexion…</p>
     <p id="detail"></p>
   </div>
+  <button id="autoriser" type="button" class="plein" hidden></button>
   <button id="off" type="button">Désactiver</button>
   <section id="choix" hidden>
     <button id="lancer" type="button" class="plein"></button>
@@ -31,7 +32,9 @@
   <nav>
     <button id="actualiser" type="button" class="discret">Actualiser l'état</button>
     <button id="majListe" type="button" class="discret">Mettre à jour les contacts</button>
-    <a id="alertes" class="discret">Activer les alertes</a>
+    <button id="demarrage" type="button" class="discret" hidden>Démarrage automatique (Xiaomi)</button>
+    <a id="alertes" class="discret" hidden>Activer les alertes</a>
+    <a id="nouvelle" class="discret" href="https://github.com/osint-tt/blink/releases/latest/download/blink.apk" hidden>Installer la nouvelle version</a>
     <button id="reglages" type="button" class="discret">Changer le code</button>
   </nav>
 </main>
@@ -50,7 +53,7 @@
     <button type="submit" class="plein">Enregistrer sur ce téléphone</button>
   </form>
 </main>
-<script src="coffre.js?v=3"></script>
-<script src="blink.js?v=3"></script>
+<script src="coffre.js?v=4"></script>
+<script src="blink.js?v=4"></script>
 </body>
 </html>

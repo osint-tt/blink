@@ -4,6 +4,8 @@ const SANS_REPONSE_MS = 120000;
 const MAX_RESULTATS = 8;
 const $ = (id) => document.getElementById(id);
 const natif = window.BlinkNatif;
+// Depuis l'APK 2.0, l'app écoute elle-même les alertes. Avant, c'est l'app ntfy.
+const alertesIntegrees = typeof natif?.surveiller === 'function';
 
 // Tout reste sur ce téléphone : code, contacts, favoris et dernière personne choisie.
 const memoire = {
@@ -43,7 +45,8 @@ let numeroEnvoi = 0;
 window.blinkReponse = (numero, ok) => { envois.get(numero)?.(ok); envois.delete(numero); };
 const poster = (commande) => new Promise((fini) => {
   envois.set(++numeroEnvoi, fini);
-  natif.envoyer(config.c, commande, numeroEnvoi);
+  if (alertesIntegrees && commande.startsWith('on:')) natif.surveiller(config.a, config.c, commande, numeroEnvoi);
+  else natif.envoyer(config.c, commande, numeroEnvoi);
 });
 
 let demande = 0;
@@ -150,11 +153,23 @@ function dessiner() {
     : !recherche && !favoris.length ? 'Cherche quelqu’un, puis touche ☆ pour le garder ici.' : '';
 }
 
+/* Autorisations Android, redemandées tant qu'il en manque */
+const AUTORISATIONS = { notifications: 'Autoriser les notifications', batterie: 'Autoriser en arrière-plan' };
+window.blinkAutorisations = () => {
+  const manque = alertesIntegrees ? natif.manque() : '';
+  $('autoriser').hidden = !AUTORISATIONS[manque];
+  $('autoriser').textContent = AUTORISATIONS[manque] || '';
+};
+
 /* Écrans */
 function ouvrirControle() {
   $('installation').hidden = true;
   $('controle').hidden = false;
   $('alertes').href = `ntfy://ntfy.sh/${config.a}`;
+  $('alertes').hidden = alertesIntegrees;
+  $('nouvelle').hidden = alertesIntegrees;
+  $('demarrage').hidden = !(alertesIntegrees && natif.xiaomi());
+  blinkAutorisations();
   dessiner();
   ecouter();
   envoyer('etat', 'Contact du PC…');
@@ -199,6 +214,8 @@ $('lancer').addEventListener('click', async () => {
 $('annuler').addEventListener('click', () => choisir(null));
 $('off').addEventListener('click', () => envoyer('off', 'Désactivation demandée…'));
 $('actualiser').addEventListener('click', () => { ecouter(); envoyer('etat', 'Contact du PC…'); });
+$('autoriser').addEventListener('click', () => natif.autoriser());
+$('demarrage').addEventListener('click', () => natif.demarrageAuto());
 $('majListe').addEventListener('click', demanderListe);
 $('reglages').addEventListener('click', () => ouvrirInstallation());
 document.addEventListener('visibilitychange', () => {
