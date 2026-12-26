@@ -169,7 +169,7 @@ function ouvrirControle() {
   $('controle').hidden = false;
   $('alertes').href = `ntfy://ntfy.sh/${config.a}`;
   $('alertes').hidden = alertesIntegrees;
-  $('nouvelle').hidden = alertesIntegrees;
+  $('nouvelle').hidden = typeof natif?.nommer === 'function'; // dernière version : 2.1
   $('demarrage').hidden = !(alertesIntegrees && natif.xiaomi());
   blinkAutorisations();
   dessiner();
