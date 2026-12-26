@@ -10,7 +10,7 @@ h2{margin:24px 0 4px;font-size:18px}
 #voyant{flex:none;width:20px;height:20px;margin-top:8px;border-radius:50%;background:#d92d20}
 .attente #voyant{background:#f5b400}
 .active #voyant{background:#12a150}
-.ouverte #voyant{background:#1769e0}
+.vu #voyant{background:#1769e0}
 .preparation #voyant{border:4px solid #e3e3e3;border-top-color:#f5b400;background:none;animation:tourner 1s linear infinite}
 .attente #titre::after{content:'...';display:inline-block;animation:points 1.2s step-end infinite}
 @keyframes tourner{to{transform:rotate(1turn)}}

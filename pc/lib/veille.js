@@ -61,7 +61,7 @@ class Veille {
     if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
     let cible = await this.viser(ouverture.ecran);
-    if (!cible) return ['Aucune photo trouvée', 3];
+    if (!cible) return ['Rien à surveiller', 3];
     this.journal('photo repérée');
     let dejaVue = cible;
 
@@ -83,7 +83,7 @@ class Veille {
         continue;
       }
       if (statut === 'ouverte') {
-        return session.etape === 'surveillance' ? ['Photo ouverte', 5] : ['Photo déjà ouverte', 3];
+        return session.etape === 'surveillance' ? ['Vu 👀', 5] : ['Déjà vu 👀', 3];
       }
       if (statut === 'attente') {
         echecs = 0;

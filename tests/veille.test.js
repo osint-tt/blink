@@ -38,7 +38,7 @@ function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {}
 test('photo ouverte pendant la surveillance : une seule alerte, puis arrêt', async () => {
   const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('Opened')]);
   await b.lancer();
-  assert.deepEqual(b.messages, ['Préparation', 'Surveillance activée', 'Photo ouverte']);
+  assert.deepEqual(b.messages, ['Préparation', 'Surveillance activée', 'Vu 👀']);
   assert.equal(b.veille.etat(), 'Aucune surveillance');
   assert.equal(b.rangements.length, 1);
   assert.ok(!b.messages.join().includes('alex'), 'aucun pseudo dans les alertes');
@@ -46,23 +46,23 @@ test('photo ouverte pendant la surveillance : une seule alerte, puis arrêt', as
 test('photo déjà ouverte', async () => {
   const b = monter([fil('Opened')]);
   await b.lancer();
-  assert.deepEqual(b.messages.slice(1), ['Photo déjà ouverte']);
+  assert.deepEqual(b.messages.slice(1), ['Déjà vu 👀']);
 });
 test('la nouvelle photo arrive après l’ouverture de la conversation', async () => {
   const ancien = [T('z'), T('a'), T('b'), P('Opened')];
   const b = monter([ancien, [...ancien, T('c'), P('11:20 PM')], [...ancien, T('c'), P('Opened')]]);
   await b.lancer();
-  assert.deepEqual(b.messages.slice(1), ['Surveillance activée', 'Photo ouverte']);
+  assert.deepEqual(b.messages.slice(1), ['Surveillance activée', 'Vu 👀']);
 });
 test('nouveaux messages pendant la surveillance', async () => {
   const b = monter([fil('11:11 PM'), fil('11:11 PM', [T('c'), P('11:15 PM')]), fil('Opened', [T('c'), P('11:15 PM')])]);
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'Photo ouverte');
+  assert.equal(b.messages.at(-1), 'Vu 👀');
 });
 test('aucune photo', async () => {
   const b = monter([[T('a'), T('b')]]);
   await b.lancer();
-  assert.equal(b.messages.at(-1), 'Aucune photo trouvée');
+  assert.equal(b.messages.at(-1), 'Rien à surveiller');
 });
 test('délai dépassé', async () => {
   const b = monter([fil('11:11 PM')]);
@@ -72,7 +72,7 @@ test('délai dépassé', async () => {
 test('une lecture ratée est tolérée, six à la suite non', async () => {
   const a = monter([fil('11:11 PM'), fil(''), fil('11:11 PM'), fil('Opened')]);
   await a.lancer();
-  assert.equal(a.messages.at(-1), 'Photo ouverte');
+  assert.equal(a.messages.at(-1), 'Vu 👀');
   const b = monter([fil('11:11 PM'), fil('???')]);
   await b.lancer();
   assert.equal(b.messages.at(-1), 'Statut illisible, Instagram a peut-être changé');
@@ -107,7 +107,7 @@ test('une nouvelle activation remplace la précédente sans éteindre le télép
   const b = monter([fil('11:11 PM'), fil('11:11 PM'), fil('11:11 PM'), fil('Opened')],
     { apresTour: (i, v) => { if (i === 2) suite = v.recevoir({ type: 'on', pseudo: 'sam.test' }); } });
   await b.lancer(); await suite; await b.veille.tache;
-  assert.equal(b.messages.at(-1), 'Photo ouverte');
+  assert.equal(b.messages.at(-1), 'Vu 👀');
   assert.deepEqual(b.ouvertes, ['alex.test', 'sam.test']);
   assert.equal(b.rangements[0].eteindre, false);
 });

@@ -5,7 +5,7 @@ Une alerte sur le téléphone quand une photo éphémère **que j'ai envoyée** 
 ```
 App Blink (téléphone) --> ntfy, canal COMMANDES --> PC : allume un téléphone Android virtuel
                                                        ouvre la conversation, lit le statut
-App Blink (téléphone) <-- ntfy, canal ALERTES   <-- PC : « photo ouverte », puis arrêt
+App Blink (téléphone) <-- ntfy, canal ALERTES   <-- PC : « Vu 👀 », puis arrêt
 ```
 
 Pourquoi un téléphone virtuel : le site instagram.com n'affiche pas le statut « Ouverte ». L'app mobile, si.
@@ -36,7 +36,7 @@ L'APK affiche la page du dossier `docs/`, hébergée sur GitHub Pages : une modi
 
 ## Utilisation
 
-Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis touche « Surveiller ». Les notifications affichent le pseudo surveillé. Il est ajouté par le téléphone : ntfy ne transporte que « Photo ouverte ».
+Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis touche « Surveiller ». Les notifications affichent le pseudo surveillé. Il est ajouté par le téléphone : ntfy ne transporte que « Vu 👀 ».
 
 Pendant la surveillance, une notification discrète reste affichée : c'est elle qui permet à Android de garder Blink à l'écoute, même app fermée ou écran éteint. Elle disparaît avec l'alerte. Après une coupure de réseau, Blink récupère l'alerte manquée.
 

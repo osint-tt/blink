@@ -225,21 +225,35 @@ public class Veille extends Service {
     /** Le pseudo vient de la page et reste sur le téléphone. Il disparaît de l'écran verrouillé si Android y masque le contenu. */
     private Notification.Builder nommee(String canal, String texte, String nom) {
         if (nom == null || nom.isEmpty()) return base(canal, texte);
-        return base(canal, texte + " · " + nom).setVisibility(Notification.VISIBILITY_PRIVATE)
+        return base(canal, avecNom(texte, nom)).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(base(canal, texte).build());
     }
 
+    private static String avecNom(String texte, String nom) { return nom == null || nom.isEmpty() ? texte : texte + " · " + nom; }
+
     private Notification suivi(String texte, String nom) {
         Notification.Builder b = nommee(CANAL_SUIVI, texte, nom).setOngoing(true).setOnlyAlertOnce(true);
+        // Notification repliée, la barre prend la place du texte : il passe donc en titre.
+        if (enAttente(texte)) b.setContentTitle(avecNom(texte, nom)).setContentText(null).setProgress(0, 0, true);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
+    }
+
+    private static boolean enAttente(String texte) { return texte.startsWith("Demande") || texte.startsWith("Préparation"); }
+
+    /** Mêmes couleurs que le voyant de la page (docs/style.css). */
+    private static int couleur(String texte) {
+        if (enAttente(texte)) return 0xFFF5B400;
+        if (texte.startsWith("Surveillance activée") || texte.startsWith("Surveillance en cours")) return 0xFF12A150;
+        if (texte.startsWith("Vu") || texte.startsWith("Déjà vu")) return 0xFF1769E0;
+        return 0xFFD92D20;
     }
 
     private Notification.Builder base(String canal, String texte) {
         Intent ouvrir = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return new Notification.Builder(this, canal).setContentTitle("Blink").setContentText(texte)
                 .setSmallIcon(getResources().getIdentifier("notification", "drawable", getPackageName()))
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setColor(couleur(texte)).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(PendingIntent.getActivity(this, 0, ouvrir, PendingIntent.FLAG_IMMUTABLE));
     }
 
