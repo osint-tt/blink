@@ -111,7 +111,11 @@ public class MainActivity extends Activity {
             new Thread(() -> repondre(numero, Ntfy.poster(canal, commande) > 0)).start();
         }
 
-        /** Pseudo à afficher dans la notification de la prochaine surveillance. Il ne quitte pas le téléphone. */
+        /** Permet à la page de proposer une mise à jour. À augmenter à chaque nouvel APK. */
+        @JavascriptInterface
+        public int version() { return 6; }
+
+        /** Pseudo à afficher dans les notifications de la prochaine surveillance. Il ne quitte pas le téléphone. */
         @JavascriptInterface
         public void nommer(String pseudo) {
             nom = pseudo != null && pseudo.matches("[A-Za-z0-9._]{1,30}") ? pseudo : "";

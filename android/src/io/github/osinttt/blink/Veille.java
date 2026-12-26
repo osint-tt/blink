@@ -204,9 +204,10 @@ public class Veille extends Service {
         synchronized (verrou) {
             if (g != generation) return;
             generation++;
+            String nom = memoire(this).getString("nom", "");
             memoire(this).edit().clear().commit();
             if (alerte != null) {
-                getSystemService(NotificationManager.class).notify(ID_ALERTE, base(CANAL_ALERTE, alerte)
+                getSystemService(NotificationManager.class).notify(ID_ALERTE, nommee(CANAL_ALERTE, alerte, nom)
                         .setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE).setShowWhen(true).build());
             }
             if (eveil.isHeld()) eveil.release();
@@ -222,10 +223,14 @@ public class Veille extends Service {
     }
 
     /** Le pseudo vient de la page et reste sur le téléphone. Il disparaît de l'écran verrouillé si Android y masque le contenu. */
+    private Notification.Builder nommee(String canal, String texte, String nom) {
+        if (nom == null || nom.isEmpty()) return base(canal, texte);
+        return base(canal, texte + " · " + nom).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(base(canal, texte).build());
+    }
+
     private Notification suivi(String texte, String nom) {
-        boolean nomme = nom != null && !nom.isEmpty();
-        Notification.Builder b = base(CANAL_SUIVI, nomme ? texte + " · " + nom : texte).setOngoing(true).setOnlyAlertOnce(true);
-        if (nomme) b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(base(CANAL_SUIVI, texte).build());
+        Notification.Builder b = nommee(CANAL_SUIVI, texte, nom).setOngoing(true).setOnlyAlertOnce(true);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
     }

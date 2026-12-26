@@ -36,7 +36,7 @@ L'APK affiche la page du dossier `docs/`, hébergée sur GitHub Pages : une modi
 
 ## Utilisation
 
-Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis touche « Surveiller ». L'alerte dit seulement « Photo ouverte » : le pseudo n'est affiché que dans l'app et dans la notification de suivi.
+Envoie la photo, ouvre Blink, cherche la personne ou choisis un favori, puis touche « Surveiller ». Les notifications affichent le pseudo surveillé. Il est ajouté par le téléphone : ntfy ne transporte que « Photo ouverte ».
 
 Pendant la surveillance, une notification discrète reste affichée : c'est elle qui permet à Android de garder Blink à l'écoute, même app fermée ou écran éteint. Elle disparaît avec l'alerte. Après une coupure de réseau, Blink récupère l'alerte manquée.
 

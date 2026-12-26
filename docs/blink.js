@@ -2,6 +2,7 @@
 const NTFY = 'https://ntfy.sh';
 const SANS_REPONSE_MS = 120000;
 const MAX_RESULTATS = 8;
+const DERNIERE_VERSION = 6; // numéro du dernier APK publié (2.2)
 const $ = (id) => document.getElementById(id);
 const natif = window.BlinkNatif;
 // Depuis l'APK 2.0, l'app écoute elle-même les alertes. Avant, c'est l'app ntfy.
@@ -169,7 +170,7 @@ function ouvrirControle() {
   $('controle').hidden = false;
   $('alertes').href = `ntfy://ntfy.sh/${config.a}`;
   $('alertes').hidden = alertesIntegrees;
-  $('nouvelle').hidden = typeof natif?.nommer === 'function'; // dernière version : 2.1
+  $('nouvelle').hidden = natif?.version?.() >= DERNIERE_VERSION;
   $('demarrage').hidden = !(alertesIntegrees && natif.xiaomi());
   blinkAutorisations();
   dessiner();
