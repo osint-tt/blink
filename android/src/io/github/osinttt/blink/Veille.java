@@ -41,9 +41,9 @@ public class Veille extends Service {
     private PowerManager.WakeLock eveil;
     private ConnectivityManager.NetworkCallback reseau;
 
-    static void lancer(Context c, String alertes, String commandes, String commande, int numero) {
+    static void lancer(Context c, String alertes, String commandes, String commande, String nom, int numero) {
         c.startForegroundService(new Intent(c, Veille.class).putExtra("alertes", alertes)
-                .putExtra("commandes", commandes).putExtra("commande", commande).putExtra("numero", numero));
+                .putExtra("commandes", commandes).putExtra("commande", commande).putExtra("nom", nom).putExtra("numero", numero));
     }
 
     /** À l'ouverture de l'app : reprend une écoute que le téléphone aurait coupée. */
@@ -87,7 +87,9 @@ public class Veille extends Service {
         SharedPreferences m = memoire(this);
         String commande = i == null ? null : i.getStringExtra("commande");
         try {
-            startForeground(ID_SUIVI, suivi(commande == null ? m.getString("texte", "Demande envoyée") : "Demande envoyée"));
+            startForeground(ID_SUIVI, commande == null
+                    ? suivi(m.getString("texte", "Demande envoyée"), m.getString("nom", ""))
+                    : suivi("Demande envoyée", i.getStringExtra("nom")));
         } catch (RuntimeException e) {
             stopSelf(); // Android refuse le démarrage en arrière-plan : l'écoute reprendra à l'ouverture de l'app.
             return START_NOT_STICKY;
@@ -113,6 +115,7 @@ public class Veille extends Service {
                 synchronized (verrou) {
                     if (g != generation) return;
                     m.edit().putString("alertes", i.getStringExtra("alertes")).putString("depuis", String.valueOf(heure))
+                            .putString("nom", i.getStringExtra("nom"))
                             .putLong("debut", System.currentTimeMillis()).commit();
                 }
             }
@@ -191,7 +194,7 @@ public class Veille extends Service {
             SharedPreferences.Editor e = m.edit().putBoolean("repondu", true).putString("texte", texte);
             if (texte.startsWith("Surveillance")) e.putBoolean("activee", true);
             e.commit();
-            getSystemService(NotificationManager.class).notify(ID_SUIVI, suivi(texte));
+            getSystemService(NotificationManager.class).notify(ID_SUIVI, suivi(texte, m.getString("nom", "")));
         }
         return false;
     }
@@ -218,8 +221,11 @@ public class Veille extends Service {
         synchronized (verrou) { verrou.notifyAll(); }
     }
 
-    private Notification suivi(String texte) {
-        Notification.Builder b = base(CANAL_SUIVI, texte).setOngoing(true).setOnlyAlertOnce(true);
+    /** Le pseudo vient de la page et reste sur le téléphone. Il disparaît de l'écran verrouillé si Android y masque le contenu. */
+    private Notification suivi(String texte, String nom) {
+        boolean nomme = nom != null && !nom.isEmpty();
+        Notification.Builder b = base(CANAL_SUIVI, nomme ? texte + " · " + nom : texte).setOngoing(true).setOnlyAlertOnce(true);
+        if (nomme) b.setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(base(CANAL_SUIVI, texte).build());
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
     }

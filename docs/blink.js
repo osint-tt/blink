@@ -45,8 +45,10 @@ let numeroEnvoi = 0;
 window.blinkReponse = (numero, ok) => { envois.get(numero)?.(ok); envois.delete(numero); };
 const poster = (commande) => new Promise((fini) => {
   envois.set(++numeroEnvoi, fini);
-  if (alertesIntegrees && commande.startsWith('on:')) natif.surveiller(config.a, config.c, commande, numeroEnvoi);
-  else natif.envoyer(config.c, commande, numeroEnvoi);
+  if (alertesIntegrees && commande.startsWith('on:')) {
+    natif.nommer?.(memoire.lire('cible', '')); // depuis l'APK 2.1 ; reste sur le téléphone
+    natif.surveiller(config.a, config.c, commande, numeroEnvoi);
+  } else natif.envoyer(config.c, commande, numeroEnvoi);
 });
 
 let demande = 0;

@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private static final String PAGE = "https://osint-tt.github.io/blink/";
     private WebView web;
     private boolean dejaDemande;
+    private volatile String nom = "";
 
     @Override
     protected void onCreate(Bundle etat) {
@@ -110,6 +111,12 @@ public class MainActivity extends Activity {
             new Thread(() -> repondre(numero, Ntfy.poster(canal, commande) > 0)).start();
         }
 
+        /** Pseudo à afficher dans la notification de la prochaine surveillance. Il ne quitte pas le téléphone. */
+        @JavascriptInterface
+        public void nommer(String pseudo) {
+            nom = pseudo != null && pseudo.matches("[A-Za-z0-9._]{1,30}") ? pseudo : "";
+        }
+
         /** Envoie la commande puis écoute les alertes jusqu'à la fin de la surveillance. */
         @JavascriptInterface
         public void surveiller(String alertes, String commandes, String commande, int numero) {
@@ -117,7 +124,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (!ok) throw new IllegalArgumentException();
-                    Veille.lancer(MainActivity.this, alertes, commandes, commande, numero);
+                    Veille.lancer(MainActivity.this, alertes, commandes, commande, nom, numero);
                 } catch (RuntimeException e) {
                     repondre(numero, false);
                 }
