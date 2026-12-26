@@ -51,13 +51,16 @@ class Veille {
     const illisible = ['Statut illisible, Instagram a peut-être changé', 4];
 
     if (!(await telephone.allumer(encore))) return encore() ? ['Le téléphone virtuel ne démarre pas', 4] : null;
+    this.journal('téléphone prêt');
     const ouverture = await telephone.ouvrirConversation(session.pseudo, encore);
+    this.journal(`conversation ${ouverture.resultat}`);
     if (!encore()) return null;
     if (ouverture.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
     if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
     let cible = await this.viser(ouverture.ecran);
     if (!cible) return ['Aucune photo trouvée', 3];
+    this.journal('photo repérée');
     let dejaVue = cible;
 
     const limite = this.maintenant() + config.delaiMaxHeures * 3600000;
@@ -66,12 +69,13 @@ class Veille {
     while (encore()) {
       const { statut, connexion } = await this.releve(cible, dejaVue);
       dejaVue = null;
+      if (session.etape !== 'surveillance' || statut !== 'attente') this.journal(`statut ${statut}`);
       if (!encore()) return null;
       if (connexion) return ['Connexion Instagram nécessaire sur le PC', 4];
-      if (statut === 'ouverte' && session.etape !== 'surveillance' && verifications < 2) {
+      if (statut === 'ouverte' && session.etape !== 'surveillance' && verifications < 1) {
         // Juste après l'ouverture, Instagram peut afficher d'anciens messages : on laisse arriver les nouveaux.
         verifications++;
-        await this.attendre(5000, encore);
+        await this.attendre(6000, encore);
         cible = (await this.viser()) || cible;
         dejaVue = cible;
         continue;
@@ -104,12 +108,13 @@ class Veille {
 
   // La dernière photo envoyée au moment de l'activation.
   async viser(premierEcran) {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const ecran = (i === 0 && premierEcran) || await this.telephone.lire();
       const photos = ecran ? photosEnvoyees(ecran) : [];
       if (photos.length) return photos.at(-1);
-      if (ecran) await this.telephone.remonter();
-      await this.pause(800);
+      // Les premiers essais laissent la conversation se charger, les suivants remontent un peu.
+      if (ecran && i >= 3) await this.telephone.remonter();
+      await this.pause(i < 3 ? 1500 : 800);
     }
     return null;
   }

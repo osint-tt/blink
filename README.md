@@ -19,7 +19,7 @@ Une seule photo à la fois, une alerte, puis arrêt. Lecture seule : Blink n'env
 Il faut Windows, [Node.js 20+](https://nodejs.org), Android Studio (émulateur et image Android 35 avec Play Store) et environ 10 Go libres.
 
 1. **Téléphone virtuel.** Dans Android Studio, crée un appareil nommé `Blink`, 720 × 1280, densité 320, 2 Go de mémoire. Indique son dossier dans `dossierAvd` (voir `pc/config.exemple.json`).
-2. **Instagram.** Dans ce téléphone virtuel, installe Instagram depuis le Play Store et connecte-toi toi-même.
+2. **Instagram.** Dans ce téléphone virtuel, installe Instagram depuis le Play Store et connecte-toi toi-même. Après l'étape 3, lance une fois `node pc/alleger.js`, téléphone virtuel allumé : il désactive les applis préinstallées qui le ralentissent.
 3. **Contacts.** Sur Instagram, demande l'export de tes informations au format **JSON**, partie « Abonnés et abonnements ». Puis, dans le dossier du projet :
    ```powershell
    npm install

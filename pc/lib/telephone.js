@@ -108,10 +108,12 @@ class Telephone {
 
   async lire(essais = 4) {
     for (let i = 0; i < essais; i++) {
+      const debut = Date.now();
       try {
         const xml = await this.shell('uiautomator dump /sdcard/blink.xml >/dev/null 2>&1 && cat /sdcard/blink.xml; rm -f /sdcard/blink.xml');
         if (xml.includes('<node')) return analyser(xml);
       } catch { /* écran en mouvement */ }
+      this.journal(`lecture ratée en ${Math.round((Date.now() - debut) / 1000)} s`);
       await pause(700);
     }
     return null;
