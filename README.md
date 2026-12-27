@@ -12,7 +12,7 @@ Pourquoi un téléphone virtuel : le site instagram.com n'affiche pas le statut 
 
 ## Limites voulues
 
-Une seule photo à la fois, une alerte, puis arrêt. Lecture seule : Blink n'envoie aucun message et n'ouvre aucune photo. Pas d'API privée, pas de mot de passe, pas d'historique. Aucun pseudo en clair ne passe par ntfy : une personne y est désignée par un identifiant illisible, et la liste de contacts envoyée au téléphone est chiffrée (AES-256).
+Une seule photo à la fois, une alerte, puis arrêt. Lecture seule : Blink n'envoie aucun message et n'ouvre aucune photo. Pas d'API privée, pas de mot de passe, pas d'historique des ouvertures : le téléphone garde seulement les 20 dernières durées de préparation, sans nom ni date. Aucun pseudo en clair ne passe par ntfy : une personne y est désignée par un identifiant illisible, et la liste de contacts envoyée au téléphone est chiffrée (AES-256).
 
 ## Installation
 
