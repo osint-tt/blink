@@ -108,4 +108,15 @@ function lireStatut(texte) {
 // Forme d'un texte sans son contenu, pour le journal : « Dec 12, 3:05 PM » devient « aaa 99, 9:99 aa ».
 const masquer = (t) => t.slice(0, 30).replace(/\p{L}/gu, 'a').replace(/\p{N}/gu, '9');
 
-module.exports = { masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };
+// Pour comprendre une lecture ratée : positions des photos et des statuts, sans aucun texte de message.
+function decrire(racine) {
+  const liste = parIds(racine, L.ids.listeMessages);
+  if (!liste) return situer(racine);
+  const noeuds = aplatir(liste);
+  const zones = (nom, filtre) => `${nom} ${noeuds.filter(filtre).slice(-6).map((n) => `[${n.zone}]`).join(' ') || 'aucun'}`;
+  const debut = liste.zone[0] + (liste.zone[2] - liste.zone[0]) * 0.6;
+  return [`${liste.id} [${liste.zone}]`, zones('mots', (n) => L.motPhoto.test(n.texte)), zones('bulles', (n) => L.descriptionPhoto.test(n.desc)),
+    zones('statuts', (n) => n.id === L.ids.statut), zones('à droite', (n) => n.texte && n.zone[0] >= debut)].join(', ');
+}
+
+module.exports = { decrire, masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };

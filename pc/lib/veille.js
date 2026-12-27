@@ -1,5 +1,5 @@
 // Une seule photo à la fois. Une alerte, puis arrêt. Rien n'est écrit sur le disque.
-const { photosEnvoyees, retrouver, lireStatut, situer, masquer } = require('./ecran');
+const { photosEnvoyees, retrouver, lireStatut, situer, masquer, decrire } = require('./ecran');
 
 class Veille {
   constructor({ telephone, publier, config, pause = (ms) => new Promise((r) => setTimeout(r, ms)), maintenant = Date.now, journal = () => {} }) {
@@ -142,6 +142,11 @@ class Veille {
         const statut = photo ? lireStatut(photo.statut) : 'illisible';
         if (statut === 'illisible') {
           this.journal(photo ? `forme du statut : « ${masquer(photo.statut)} »` : `photo perdue après balayage (${photos.length} visibles, lecture ${balaye ? 'ok' : 'ratée'})`);
+          if (!cible.decrite) {
+            cible.decrite = true; // une seule fois par surveillance
+            this.journal(`avant : ${decrire(ecran)}`);
+            if (balaye) this.journal(`balayé : ${decrire(balaye)}`);
+          }
         }
         return { statut };
       }

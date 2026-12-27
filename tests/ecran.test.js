@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { analyser, situer, estAvec, photosEnvoyees, retrouver, lireStatut } = require('../pc/lib/ecran');
+const { analyser, situer, estAvec, photosEnvoyees, retrouver, lireStatut, decrire } = require('../pc/lib/ecran');
 const { conversation, noeud } = require('./aide');
 const lire = (m, o) => photosEnvoyees(analyser(conversation(m, o)));
 const T = (texte) => ({ texte });
@@ -80,4 +80,10 @@ test('une photo ancienne affiche sa date complète', () => {
   const fil = [T('z'), T('a'), T('b'), P('Dec 12, 3:05 PM')];
   const apres = photosEnvoyees(analyser(conversation(fil, { balaye: true })), true);
   assert.equal(lireStatut(retrouver(lire(fil).at(-1), apres).statut), 'attente');
+});
+
+test('la description pour le journal ne contient aucun texte de message', () => {
+  const d = decrire(analyser(conversation([T('secret'), { texte: 'privé', moi: true }, P('Opened')], { balaye: true })));
+  assert.match(d, /mots \[240,\d+,424,\d+\]/);
+  assert.doesNotMatch(d, /secret|privé|Alex|alex|moi/);
 });
