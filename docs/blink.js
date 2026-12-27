@@ -38,7 +38,55 @@ const VOYANTS = [
   [/^Surveillance (activée|en cours)/, 'active'],
   [/^(Vu|Déjà vu)/, 'vu'],
 ];
+/* Chronomètre des étapes. Gardé sur le téléphone pour survivre à la fermeture de l'app, effacé à la fin. */
+const duree = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
+};
+let tictac = null;
+function compter(debut) {
+  const s = Math.max(0, Math.floor((Date.now() - debut) / 1000));
+  $('chrono').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function chronometrer(texte) {
+  clearInterval(tictac);
+  $('chrono').className = '';
+  $('chrono').textContent = '';
+  const c = memoire.lire('chrono', {});
+  const maintenant = Date.now();
+  let debut = null;
+  let bilan = false;
+  if (/^Demande envoyée/.test(texte)) {
+    debut = maintenant;
+    memoire.ecrire('chrono', { demande: debut });
+  } else if (/…$/.test(texte)) debut = maintenant;
+  else if (/^Préparation/.test(texte)) {
+    if (c.demande && !c.preparation) memoire.ecrire('chrono', { ...c, preparation: maintenant });
+    debut = c.preparation || (c.demande ? maintenant : null);
+  } else if (/^(Le PC ne répond pas|Commande non envoyée)/.test(texte)) return; // l'étape continue peut-être
+  else if (/^Aucune surveillance/.test(texte) && !c.preparation) return; // réponse partie avant la demande
+  else if (/^Surveillance activée/.test(texte) && c.preparation) {
+    c.fin ||= maintenant;
+    memoire.ecrire('chrono', c);
+    bilan = true;
+  } else {
+    // Fin manquée pendant que l'app était fermée : mieux vaut ne rien afficher qu'une durée fausse.
+    const enCours = /^Surveillance en cours/.test(texte);
+    bilan = enCours ? Boolean(c.fin) : Boolean(c.preparation && !c.fin && !/^(Aucune surveillance|Surveillance désactivée)/.test(texte));
+    c.fin ||= maintenant;
+    if (!enCours || !bilan) memoire.ecrire('chrono', {});
+  }
+  if (debut) {
+    compter(debut);
+    tictac = setInterval(compter, 1000, debut);
+  } else if (bilan) {
+    $('chrono').className = 'bilan';
+    $('chrono').textContent = `Demande ${duree(c.preparation - c.demande)} · Préparation ${duree(c.fin - c.preparation)}`;
+  }
+}
+
 function afficher(texte, quand = new Date()) {
+  chronometrer(texte);
   $('etat').className = VOYANTS.find(([motif]) => motif.test(texte))?.[1] || 'arret';
   $('titre').textContent = texte.replace(/…$/, ''); // les points animés viennent du style
   const cible = memoire.lire('cible', '');

@@ -16,7 +16,10 @@ h2{margin:24px 0 4px;font-size:18px}
 @keyframes tourner{to{transform:rotate(1turn)}}
 @keyframes points{0%{clip-path:inset(0 67% 0 0)}33%{clip-path:inset(0 33% 0 0)}66%{clip-path:inset(0)}}
 @media (prefers-reduced-motion:reduce){#voyant,#titre::after{animation:none!important}}
-#detail{margin:4px 0 16px 32px;color:#555;min-height:1.45em;overflow-wrap:anywhere}
+#chrono{margin:0 0 16px 32px;font-size:44px;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+#chrono:empty{display:none}
+#chrono.bilan{color:#555;font-size:inherit;font-weight:400}
+#detail{margin:4px 0 12px 32px;color:#555;min-height:1.45em;overflow-wrap:anywhere}
 button,.bouton{display:block;width:100%;min-height:64px;margin:0 0 12px;padding:14px;border:2px solid #000;border-radius:0;background:#fff;color:#000;font:inherit;font-size:20px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
 .plein{background:#000;color:#fff}
 button:active,.bouton:active{opacity:.7}
