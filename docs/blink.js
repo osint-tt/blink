@@ -39,10 +39,7 @@ const VOYANTS = [
   [/^(Vu|Déjà vu)/, 'vu'],
 ];
 /* Chronomètre des étapes. Gardé sur le téléphone pour survivre à la fermeture de l'app, effacé à la fin. */
-const duree = (ms) => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`;
-};
+const duree = (ms) => enDuree(ms / 1000);
 let tictac = null;
 function compter(debut) {
   const s = Math.max(0, Math.floor((Date.now() - debut) / 1000));
@@ -119,6 +116,34 @@ async function envoyer(commande, texte) {
   attente = setTimeout(() => afficher('Le PC ne répond pas'), SANS_REPONSE_MS);
 }
 
+/* Temps de préparation. Le relais garde l'heure des messages 12 h : on retrouve aussi ce qui s'est passé app fermée. */
+let barre = -1;
+function tracer() {
+  const { valeurs = [] } = memoire.lire('durees', {});
+  $('graphique').toggleAttribute('hidden', !valeurs.length);
+  $('sansDuree').hidden = Boolean(valeurs.length);
+  $('legende').hidden = !valeurs.length;
+  if (!valeurs.length) return;
+  $('moyenne').textContent = `moyenne ${enDuree(dessinerGraphique($('graphique'), valeurs, barre))}`;
+  $('valeur').textContent = barre < 0 ? `dernière ${enDuree(valeurs.at(-1))}` : enDuree(valeurs[barre]);
+}
+
+async function mesurer() {
+  try {
+    const r = await fetch(`${NTFY}/${config.a},${config.c}/json?poll=1&since=${memoire.lire('durees', {}).jusqua || '12h'}`);
+    if (!r.ok) return;
+    const messages = (await r.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((m) => m.event === 'message')
+      // Dans la même seconde, la commande précède la réponse.
+      .sort((x, y) => x.time - y.time || (y.topic === config.c) - (x.topic === config.c));
+    const connu = memoire.lire('durees', {});
+    const { durees, jusqua } = extraireDurees(messages.filter((m) => m.topic === config.a || /^on:/.test(m.message)), connu.jusqua);
+    if (!durees.length) return;
+    barre = -1;
+    memoire.ecrire('durees', { jusqua, valeurs: [...(connu.valeurs || []), ...durees].slice(-MAX_DUREES) });
+    tracer();
+  } catch { /* hors ligne : ce sera pour la prochaine fois */ }
+}
+
 /* Réception */
 let lots = new Map();
 async function recevoirMorceau(texte) {
@@ -147,6 +172,7 @@ function ecouter() {
     demande++;
     clearTimeout(attente);
     afficher(m.message, new Date(m.time * 1000));
+    if (/^(Surveillance activée|Déjà vu)/.test(m.message)) setTimeout(mesurer, 1500);
   };
 }
 
@@ -229,6 +255,8 @@ function ouvrirControle() {
   $('demarrage').hidden = !(alertesIntegrees && natif.xiaomi());
   blinkAutorisations();
   dessiner();
+  tracer();
+  mesurer();
   ecouter();
   envoyer('etat', 'Contact du PC…');
   // Laisse au flux le temps de s'ouvrir, pour ne manquer aucun morceau.
@@ -269,6 +297,11 @@ $('lancer').addEventListener('click', async () => {
   memoire.ecrire('cible', pseudo);
   envoyer(`on:${await calculerIdentifiant(config.k, pseudo)}`, 'Demande envoyée…');
 });
+$('graphique').addEventListener('click', (e) => {
+  const i = $('graphique').indice(e.clientX);
+  barre = i === barre ? -1 : i;
+  tracer();
+});
 $('annuler').addEventListener('click', () => choisir(null));
 $('off').addEventListener('click', () => envoyer('off', 'Désactivation demandée…'));
 $('actualiser').addEventListener('click', () => { ecouter(); envoyer('etat', 'Contact du PC…'); });
@@ -279,7 +312,7 @@ $('reglages').addEventListener('click', () => ouvrirInstallation());
 document.addEventListener('visibilitychange', () => {
   if (!config || $('controle').hidden) return;
   if (document.hidden) flux?.close();
-  else { ecouter(); envoyer('etat', 'Contact du PC…'); }
+  else { ecouter(); mesurer(); envoyer('etat', 'Contact du PC…'); }
 });
 
 const recu = new URLSearchParams(location.hash.slice(1)).get('code');

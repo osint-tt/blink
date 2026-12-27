@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://ntfy.sh">
 <title>Blink</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icone.png?v=11">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="icon" href="icone.png?v=12">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="controle" hidden>
@@ -30,6 +30,12 @@
   <h2 id="titreListe">Favoris</h2>
   <ul id="liste"></ul>
   <p id="vide"></p>
+  <section id="durees" aria-labelledby="titreDurees">
+    <h2 id="titreDurees">Temps de préparation</h2>
+    <p id="legende" hidden><span id="moyenne"></span><span id="valeur" aria-live="polite"></span></p>
+    <svg id="graphique" role="img" hidden></svg>
+    <p id="sansDuree">Le graphique apparaîtra après la prochaine surveillance.</p>
+  </section>
   <nav>
     <button id="actualiser" type="button" class="discret">Actualiser l'état</button>
     <button id="majListe" type="button" class="discret">Mettre à jour les contacts</button>
@@ -54,7 +60,8 @@
     <button type="submit" class="plein">Enregistrer sur ce téléphone</button>
   </form>
 </main>
-<script src="coffre.js?v=11"></script>
-<script src="blink.js?v=11"></script>
+<script src="coffre.js?v=12"></script>
+<script src="graphique.js?v=12"></script>
+<script src="blink.js?v=12"></script>
 </body>
 </html>

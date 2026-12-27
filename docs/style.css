@@ -33,6 +33,15 @@ li button{min-height:56px;margin:0;border:0;padding:8px 0}
 li .nom{flex:1;min-width:0;font-weight:400;text-align:left}
 li .etoile{flex:0 0 56px;width:56px;font-size:28px;line-height:1}
 #vide{color:#555;margin:12px 0}
+#legende{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;color:#555;font-size:16px}
+#moyenne::before{content:'';display:inline-block;width:26px;margin-right:8px;border-top:2px dashed #999;vertical-align:middle}
+#graphique{display:block;width:100%;height:auto;cursor:pointer}
+#graphique text{fill:#555;font-size:13px;font-variant-numeric:tabular-nums}
+.graduation{stroke:#ececec;stroke-width:1}
+.barre{fill:#000}
+.pale{fill:#c4c4c4}
+.moyenne{stroke:#999;stroke-width:1.5;stroke-dasharray:6 4}
+#sansDuree{margin:4px 0;color:#555}
 nav{margin-top:28px}
 .discret{display:block;width:auto;min-height:48px;margin:0;padding:12px 0;border:0;background:none;color:#000;font-size:17px;font-weight:400;text-align:left;text-decoration:underline}
 a{color:#000}
