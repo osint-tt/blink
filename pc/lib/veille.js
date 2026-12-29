@@ -1,5 +1,5 @@
 // Une seule photo à la fois. Une alerte, puis arrêt. Rien n'est écrit sur le disque.
-const { photosEnvoyees, retrouver, lireStatut, situer, masquer, decrire } = require('./ecran');
+const { photosEnvoyees, retrouver, retrouverBalayee, lireStatut, situer, masquer, decrire } = require('./ecran');
 
 class Veille {
   constructor({ telephone, publier, config, pause = (ms) => new Promise((r) => setTimeout(r, ms)), maintenant = Date.now, journal = () => {} }) {
@@ -134,11 +134,12 @@ class Veille {
       const lieu = situer(ecran);
       if (lieu === 'connexion') return { statut: 'illisible', connexion: true };
       if (lieu !== 'conversation') return { statut: 'illisible' };
-      const visible = retrouver(cible, photosEnvoyees(ecran));
+      const avant = photosEnvoyees(ecran);
+      const visible = retrouver(cible, avant);
       if (visible) {
         const balaye = await this.telephone.lireStatuts(visible.y);
         const photos = balaye ? photosEnvoyees(balaye, true) : [];
-        const photo = retrouver(cible, photos);
+        const photo = retrouverBalayee(cible, visible, avant, photos);
         const statut = photo ? lireStatut(photo.statut) : 'illisible';
         if (statut === 'illisible') {
           this.journal(photo ? `forme du statut : « ${masquer(photo.statut)} »` : `photo perdue après balayage (${photos.length} visibles, lecture ${balaye ? 'ok' : 'ratée'})`);

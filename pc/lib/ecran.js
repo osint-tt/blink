@@ -99,6 +99,13 @@ function retrouver(cible, photos) {
   return meilleure || photos.find((p) => ressemblance(cible, p) === null) || null;
 }
 
+// Le balayage est horizontal : la photo garde sa hauteur. Sert quand un texte qui apparaît ou disparaît
+// au balayage décale la comparaison des messages précédents. Le nombre de photos doit être resté le même.
+function retrouverBalayee(cible, visible, avant, apres) {
+  return retrouver(cible, apres)
+    || (avant.length === apres.length && apres.find((p) => Math.abs(p.y - visible.y) <= 4)) || null;
+}
+
 function lireStatut(texte) {
   if (L.ouverte.test(texte)) return 'ouverte';
   if (L.enAttente.test(texte)) return 'attente';
@@ -119,4 +126,4 @@ function decrire(racine) {
     zones('statuts', (n) => n.id === L.ids.statut), zones('à droite', (n) => n.texte && n.zone[0] >= debut)].join(', ');
 }
 
-module.exports = { decrire, masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, lireStatut };
+module.exports = { decrire, masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, retrouverBalayee, lireStatut };

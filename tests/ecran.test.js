@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { analyser, situer, estAvec, photosEnvoyees, retrouver, lireStatut, decrire } = require('../pc/lib/ecran');
+const { analyser, situer, estAvec, photosEnvoyees, retrouver, retrouverBalayee, lireStatut, decrire } = require('../pc/lib/ecran');
 const { conversation, noeud } = require('./aide');
 const lire = (m, o) => photosEnvoyees(analyser(conversation(m, o)));
 const T = (texte) => ({ texte });
@@ -86,4 +86,17 @@ test('la description pour le journal ne contient aucun texte de message', () => 
   const d = decrire(analyser(conversation([T('secret'), { texte: 'privé', moi: true }, P('Opened')], { balaye: true })));
   assert.match(d, /mots \[240,\d+,424,\d+\]/);
   assert.doesNotMatch(d, /secret|privé|Alex|alex|moi/);
+});
+
+test('un texte qui disparaît au balayage ne fait pas perdre la photo', () => {
+  const y = (l, v) => l.map((p) => ({ ...p, y: v }));
+  const avant = y(lire([T('z'), T('a'), T('b'), T('c'), T('d'), P()]), 936);
+  const cible = avant.at(-1);
+  for (const statut of ['8:11 PM', 'Opened']) {
+    const apres = y(lire([T('z'), T('a'), T('b'), T('c'), P(statut)], { balaye: true }), 936);
+    assert.equal(retrouver(cible, apres), null);
+    assert.equal(retrouverBalayee(cible, cible, avant, apres).statut, statut);
+    assert.equal(retrouverBalayee(cible, cible, avant, y(apres, 800)), null); // autre hauteur
+    assert.equal(retrouverBalayee(cible, cible, avant, [...apres, ...apres]), null); // nouvelle photo
+  }
 });
