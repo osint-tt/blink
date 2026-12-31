@@ -7,6 +7,8 @@ const T = (texte) => ({ texte });
 const P = (statut) => ({ photo: 'envoyee', statut });
 const fil = (statut, suite = []) => [T('z'), T('a'), T('b'), P(statut), ...suite];
 
+const VIDE = [T("Alex"), T("alex.test")]; // conversation pas chargée : nom et pseudo seulement
+
 // Chaque élément de `scenes` est une liste de messages, 'connexion' ou null ; la dernière scène se répète.
 function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {} } = {}) {
   let i = 0; let t = 0;
@@ -25,6 +27,7 @@ function monter(scenes, { ouverture = 'ok', demarre = true, apresTour = () => {}
     telephone: {
       allumer: async () => demarre,
       attendreCalme: async () => {},
+      renouvelerReseau: async () => { if (scene() === VIDE) { i++; } },
       ouvrirConversation: async (p) => { ouvertes.push(p); return { resultat: ouverture, ecran: ouverture === 'ok' ? rendre(false) : undefined }; },
       lire: async () => rendre(false),
       lireStatuts: async () => { const r = rendre(true); i++; await apresTour(i, veille); return r; },
@@ -60,7 +63,7 @@ test('nouveaux messages pendant la surveillance', async () => {
   assert.equal(b.messages.at(-1), 'Vu 👀');
 });
 test('aucune photo', async () => {
-  const b = monter([[T('a'), T('b')]]);
+  const b = monter([[T('z'), T('a'), T('b')]]);
   await b.lancer();
   assert.equal(b.messages.at(-1), 'Rien à surveiller');
 });
@@ -115,4 +118,17 @@ test('etat répond sans rien changer', async () => {
   const b = monter([fil()]);
   await b.veille.recevoir({ type: 'etat' });
   assert.deepEqual(b.messages, ['Aucune surveillance']);
+});
+
+test('conversation vide au départ : Blink la rouvre, puis surveille', async () => {
+  const b = monter([VIDE, fil('11:11 PM'), fil('Opened')]);
+  await b.lancer();
+  assert.deepEqual(b.messages.slice(1), ['Surveillance activée', 'Vu 👀']);
+  assert.equal(b.ouvertes.length, 2);
+});
+test('conversation toujours vide : message clair après deux reprises', async () => {
+  const b = monter([VIDE, VIDE, VIDE]);
+  await b.lancer();
+  assert.equal(b.messages.at(-1), 'Instagram ne charge pas la conversation, réessaie');
+  assert.equal(b.ouvertes.length, 3);
 });

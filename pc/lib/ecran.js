@@ -112,6 +112,12 @@ function lireStatut(texte) {
   return 'illisible';
 }
 
+// Une conversation pas chargée ne montre que le nom et le pseudo de la personne.
+function estVide(racine) {
+  const liste = parIds(racine, L.ids.listeMessages);
+  return Boolean(liste) && aplatir(liste).filter((n) => n.texte).length <= 2;
+}
+
 // Forme d'un texte sans son contenu, pour le journal : « Dec 12, 3:05 PM » devient « aaa 99, 9:99 aa ».
 const masquer = (t) => t.slice(0, 30).replace(/\p{L}/gu, 'a').replace(/\p{N}/gu, '9');
 
@@ -126,4 +132,4 @@ function decrire(racine) {
     zones('statuts', (n) => n.id === L.ids.statut), zones('à droite', (n) => n.texte && n.zone[0] >= debut)].join(', ');
 }
 
-module.exports = { decrire, masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, retrouverBalayee, lireStatut };
+module.exports = { decrire, estVide, masquer, analyser, aplatir, situer, estAvec, photosEnvoyees, retrouver, retrouverBalayee, lireStatut };

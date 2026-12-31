@@ -1,5 +1,5 @@
 // Une seule photo à la fois. Une alerte, puis arrêt. Rien n'est écrit sur le disque.
-const { photosEnvoyees, retrouver, retrouverBalayee, lireStatut, situer, masquer, decrire } = require('./ecran');
+const { photosEnvoyees, retrouver, retrouverBalayee, lireStatut, situer, masquer, decrire, estVide } = require('./ecran');
 
 class Veille {
   constructor({ telephone, publier, config, pause = (ms) => new Promise((r) => setTimeout(r, ms)), maintenant = Date.now, journal = () => {} }) {
@@ -61,6 +61,14 @@ class Veille {
     if (ouverture.resultat !== 'ok') return ['Conversation introuvable', 4];
 
     let cible = await this.viser(ouverture.ecran);
+    for (let essai = 0; !cible && this.vide && essai < 2 && encore(); essai++) {
+      this.journal('conversation vide, nouvel essai');
+      await telephone.renouvelerReseau();
+      const r = await telephone.ouvrirConversation(session.pseudo, encore);
+      cible = r.resultat === 'ok' ? await this.viser(r.ecran) : null;
+    }
+    if (!encore()) return null;
+    if (!cible && this.vide) return ['Instagram ne charge pas la conversation, réessaie', 4];
     if (!cible) return ['Rien à surveiller', 3];
     this.journal('photo repérée');
     let dejaVue = cible;
@@ -95,6 +103,7 @@ class Veille {
         return illisible;
       } else if (echecs === 3) {
         // L'app s'est peut-être fermée : on rouvre une fois la conversation, la photo visée reste la même.
+        await telephone.renouvelerReseau();
         const r = await telephone.ouvrirConversation(session.pseudo, encore);
         if (r.resultat === 'connexion') return ['Connexion Instagram nécessaire sur le PC', 4];
       }
@@ -115,8 +124,10 @@ class Veille {
       ecran = (i === 0 && premierEcran) || await this.telephone.lire();
       const photos = ecran ? photosEnvoyees(ecran) : [];
       if (photos.length) return photos.at(-1);
+      this.vide = Boolean(ecran) && estVide(ecran);
+      if (this.vide && i >= 5) break;
       // Les premiers essais laissent la conversation se charger, les suivants remontent un peu.
-      if (ecran && i >= 3) await this.telephone.remonter();
+      if (ecran && i >= 3 && !this.vide) await this.telephone.remonter();
       await this.pause(i < 3 ? 1500 : 800);
     }
     this.journal(`aucune photo : ${ecran ? decrire(ecran) : 'lecture ratée'}`);
