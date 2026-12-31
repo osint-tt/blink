@@ -83,11 +83,24 @@ class Telephone {
       this.lancer(aFroid);
       if (await this.attendrePret(aFroid ? 200000 : 35000, continuer)) {
         await this.shell('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 224; wm dismiss-keyguard').catch(() => {});
+        await this.renouvelerReseau();
         return true;
       }
       await this.forcerArret();
     }
     return false;
+  }
+
+  // Réveillé, le téléphone garde une vieille connexion : Instagram peut alors afficher une conversation vide
+  // ou d'anciens messages. Couper puis rétablir le réseau règle le problème.
+  async renouvelerReseau() {
+    try {
+      const r = await this.shell('cmd connectivity airplane-mode enable; sleep 1; cmd connectivity airplane-mode disable; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 1; ip -o -4 addr show wlan0 | grep -q inet && nc -w 2 1.1.1.1 443 </dev/null && echo reseau-ok && break; done', 45000);
+      this.journal(r.includes('reseau-ok') ? 'réseau renouvelé' : 'réseau absent');
+    } catch {
+      this.journal('réseau pas renouvelé');
+      await this.shell('cmd connectivity airplane-mode disable').catch(() => {});
+    }
   }
 
   // Ferme Instagram, puis le téléphone virtuel seulement si c'est nous qui l'avons allumé.

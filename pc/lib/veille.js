@@ -110,14 +110,16 @@ class Veille {
 
   // La dernière photo envoyée au moment de l'activation.
   async viser(premierEcran) {
+    let ecran;
     for (let i = 0; i < 9; i++) {
-      const ecran = (i === 0 && premierEcran) || await this.telephone.lire();
+      ecran = (i === 0 && premierEcran) || await this.telephone.lire();
       const photos = ecran ? photosEnvoyees(ecran) : [];
       if (photos.length) return photos.at(-1);
       // Les premiers essais laissent la conversation se charger, les suivants remontent un peu.
       if (ecran && i >= 3) await this.telephone.remonter();
       await this.pause(i < 3 ? 1500 : 800);
     }
+    this.journal(`aucune photo : ${ecran ? decrire(ecran) : 'lecture ratée'}`);
     return null;
   }
 
@@ -128,8 +130,9 @@ class Veille {
       const photo = balaye && retrouver(cible, photosEnvoyees(balaye, true));
       if (photo && lireStatut(photo.statut) !== 'illisible') return { statut: lireStatut(photo.statut) };
     }
+    let ecran;
     for (let i = 0; i < 5; i++) {
-      const ecran = await this.telephone.lire();
+      ecran = await this.telephone.lire();
       if (!ecran) return { statut: 'illisible' };
       const lieu = situer(ecran);
       if (lieu === 'connexion') return { statut: 'illisible', connexion: true };
@@ -154,6 +157,7 @@ class Veille {
       await this.telephone.remonter();
       await this.pause(800);
     }
+    this.journal(`photo pas retrouvée : ${decrire(ecran)}`);
     return { statut: 'illisible' };
   }
 }
