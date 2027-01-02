@@ -1,6 +1,12 @@
 // Une seule photo à la fois. Une alerte, puis arrêt. Rien n'est écrit sur le disque.
 const { photosEnvoyees, retrouver, retrouverBalayee, lireStatut, situer, masquer, decrire, estVide } = require('./ecran');
 
+// « 15h32 », « 01h00 » : l'heure du PC.
+const enHeure = (ms) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 class Veille {
   constructor({ telephone, publier, config, pause = (ms) => new Promise((r) => setTimeout(r, ms)), maintenant = Date.now, journal = () => {} }) {
     Object.assign(this, { telephone, publier, config, pause, maintenant, journal });
@@ -91,7 +97,7 @@ class Veille {
         continue;
       }
       if (statut === 'ouverte') {
-        return session.etape === 'surveillance' ? ['Vu 👀', 5] : ['Déjà vu 👀', 3];
+        return session.etape === 'surveillance' ? [`Vu · ${enHeure(this.maintenant())}`, 5] : ['Déjà vu', 3];
       }
       if (statut === 'attente') {
         echecs = 0;
@@ -173,4 +179,4 @@ class Veille {
   }
 }
 
-module.exports = { Veille };
+module.exports = { Veille, enHeure };

@@ -89,7 +89,7 @@ function afficher(texte, quand = new Date()) {
   const cible = memoire.lire('cible', '');
   const heure = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
   const concerne = cible && !/^(Aucune surveillance|Contact du PC|Surveillance désactivée)/.test(texte);
-  $('detail').textContent = [concerne ? cible : '', heure].filter(Boolean).join(' · ');
+  $('detail').textContent = [concerne ? cible : '', /^Vu · /.test(texte) ? '' : heure].filter(Boolean).join(' · ');
 }
 
 /* Envoi : ntfy refuse les envois venant d'une page web, c'est donc l'app Android qui envoie. */

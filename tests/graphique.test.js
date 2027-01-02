@@ -4,8 +4,8 @@ const { extraireDurees, graduer, enDuree } = require('../docs/graphique');
 const M = (...l) => l.map(([time, message]) => ({ time, message }));
 
 test('durées de préparation, « Déjà vu » compris', () => {
-  const r = extraireDurees(M([100, 'on:x'], [101, 'Préparation'], [119, 'Surveillance activée'], [500, 'Vu 👀'],
-    [600, 'on:x'], [601, 'Préparation'], [630, 'Préparation'], [661, 'Déjà vu 👀']));
+  const r = extraireDurees(M([100, 'on:x'], [101, 'Préparation'], [119, 'Surveillance activée'], [500, 'Vu · 15h32'],
+    [600, 'on:x'], [601, 'Préparation'], [630, 'Préparation'], [661, 'Déjà vu']));
   assert.deepEqual(r, { durees: [18, 60], jusqua: 661 });
 });
 test('les lancements ratés, annulés ou remplacés ne comptent pas', () => {
